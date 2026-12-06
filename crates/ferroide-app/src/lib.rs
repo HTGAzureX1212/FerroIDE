@@ -4,11 +4,7 @@
 //! menus, and the main window.
 
 use ferroide_ui::{components::window::TitleBar, popup::about::AboutPopup};
-use gpui_kit::{
-    App, AppContext, Context, IntoElement, Menu, MenuItem, ParentElement, Render, Styled, Window,
-    WindowBounds, WindowOptions, application, assets, component::ActiveTheme, div, init,
-    open_window, px, size,
-};
+use gpui_kit::{application, assets, component::ActiveTheme, div, init, open_window, px, size, App, AppContext, Context, IntoElement, Menu, MenuItem, ParentElement, Render, Styled, Window, WindowBounds, WindowKind, WindowOptions};
 
 use crate::actions::AboutFerroIDE;
 
@@ -65,6 +61,7 @@ fn init_menus(cx: &mut App) {
 fn show_about_popup(cx: &mut App) {
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::centered(None, size(px(474.0), px(412.0)), cx)),
+        kind: WindowKind::PopUp,
         is_resizable: false,
         is_minimizable: false,
         ..TitleBar::window_options()
