@@ -1,0 +1,80 @@
+//! Embedded assets for FerroIDE.
+//!
+//! Everything under `assets/` is embedded at compile time with rust-embed:
+//!
+//! - `assets/fonts/` — UI and editor fonts, exposed through [`bundled_fonts`]
+//! - `assets/themes/` — bundled theme sets, read with [`IDEAssets::get`]
+//! - `assets/icons/` — optional SVG overrides for path-based GPUI assets
+//!
+//! Fonts are registered by the application's font bootstrap; theme JSON is
+//! handed to the theme registry by the application.
+
+use std::borrow::Cow;
+
+use gpui_kit::{AssetSource, SharedString};
+use rust_embed::RustEmbed;
+
+/// Assets embedded from the crate's `assets/` directory.
+///
+/// Font bytes are exposed through [`bundled_fonts`], and theme JSON can be read
+/// with [`IDEAssets::get`].
+#[derive(RustEmbed)]
+#[folder = "assets/"]
+pub struct IDEAssets;
+
+impl AssetSource for IDEAssets {
+    fn load(&self, _: &str) -> gpui_kit::Result<Option<Cow<'static, [u8]>>> {
+        todo!()
+    }
+
+    fn list(&self, _: &str) -> gpui_kit::Result<Vec<SharedString>> {
+        todo!()
+    }
+}
+
+/// Every font file under `assets/fonts`, ready for the text system.
+///
+/// Only `.ttf` and `.otf` files are returned. Paths are sorted so registration
+/// order is deterministic regardless of the filesystem.
+pub fn bundled_fonts() -> Vec<Cow<'static, [u8]>> {
+    let mut paths: Vec<_> = IDEAssets::iter()
+        .filter(|path| path.starts_with("fonts/"))
+        .filter(|path| path.ends_with(".ttf") || path.ends_with(".otf"))
+        .collect();
+    paths.sort();
+
+    paths
+        .iter()
+        .filter_map(|path| IDEAssets::get(path.as_ref()))
+        .map(|file| file.data)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::component::{ThemeMode, ThemeSet};
+
+    use super::IDEAssets;
+
+    #[test]
+    fn bundled_theme_parses() {
+        let file = IDEAssets::get("themes/islands-dark.json").expect("theme is embedded");
+        let set: ThemeSet = serde_json::from_slice(&file.data).expect("valid theme set");
+
+        assert_eq!(set.themes.len(), 1);
+
+        let theme = &set.themes[0];
+        assert_eq!(theme.name.as_ref(), "Islands Dark");
+        assert_eq!(theme.mode, ThemeMode::Dark);
+        assert_eq!(theme.font_family.as_deref(), Some("Inter 18pt"));
+        assert_eq!(theme.mono_font_family.as_deref(), Some("Iosevka"));
+        assert_eq!(theme.colors.background.as_deref(), Some("#26282C"));
+        assert_eq!(theme.colors.foreground.as_deref(), Some("#DFE1E5"));
+        assert_eq!(theme.colors.popover.as_deref(), Some("#1E1F22"));
+        assert_eq!(theme.colors.button_primary.as_deref(), Some("#3871E1"));
+
+        let highlight = theme.highlight.as_ref().expect("highlight section");
+        assert!(highlight.syntax.keyword.is_some());
+        assert!(highlight.syntax.comment_doc.is_some());
+    }
+}

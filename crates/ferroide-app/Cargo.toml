@@ -1,0 +1,14 @@
+[package]
+name = "ferroide-app"
+edition = { workspace = true }
+version = { workspace = true }
+rust-version = { workspace = true }
+authors = { workspace = true }
+license = { workspace = true }
+
+[dependencies]
+ferroide-assets = { workspace = true }
+ferroide-paths = { workspace = true }
+ferroide-ui = { workspace = true }
+
+gpui-kit = { workspace = true }

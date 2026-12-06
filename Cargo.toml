@@ -1,0 +1,29 @@
+[workspace]
+members = [
+    "crates/ferroide",
+    "crates/ferroide-app",
+    "crates/ferroide-assets",
+    "crates/ferroide-paths",
+    "crates/ferroide-ui",
+]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+version = "2027.1.0"
+rust-version = "1.102.0"
+authors = ["Harry Wu"]
+license = "Apache-2.0"
+
+[workspace.dependencies]
+ferroide-assets = { path = "crates/ferroide-assets" }
+ferroide-paths = { path = "crates/ferroide-paths" }
+ferroide-ui = { path = "crates/ferroide-ui" }
+
+dirs = "7.0.0"
+gpui-kit = { version = "0.12.0", features = ["gpui-fast"] }
+rust-embed = { version = "8.14.0", features = ["debug-embed"] }
+
+[patch.crates-io]
+pathfinder_geometry = { git = "https://github.com/servo/pathfinder.git", branch = "main" }
+pathfinder_simd = { git = "https://github.com/servo/pathfinder.git", branch = "main" }

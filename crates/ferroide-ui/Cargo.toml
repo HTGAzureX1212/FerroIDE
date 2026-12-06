@@ -1,0 +1,10 @@
+[package]
+name = "ferroide-ui"
+edition = { workspace = true }
+version = { workspace = true }
+rust-version = { workspace = true }
+authors = { workspace = true }
+license = { workspace = true }
+
+[dependencies]
+gpui-kit = { workspace = true }
