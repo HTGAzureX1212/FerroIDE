@@ -16,7 +16,8 @@ use gpui_kit::{
 
 use crate::components::{typography::LabelExt, window::TitleBar};
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+const VERSION: &str = ferroide_build_info::VERSION;
+const BUILD_NUMBER: &str = ferroide_build_info::BUILD_NUMBER;
 const AUTHOR: &str = env!("CARGO_PKG_AUTHORS");
 const LICENSE: &str = env!("CARGO_PKG_LICENSE");
 const RUST_VERSION: &str = env!("CARGO_PKG_RUST_VERSION");
@@ -67,7 +68,7 @@ fn header(theme: &Theme) -> impl IntoElement {
                 .gap(spacing.xs)
                 .child(Label::heading(format!("FerroIDE {VERSION}"), theme))
                 .child(Label::detail(
-                    format!("Build #FE-{VERSION} · Rust {RUST_VERSION}"),
+                    format!("Build #{BUILD_NUMBER} · Rust {RUST_VERSION}"),
                     theme,
                 ))
                 .child(details(theme)),
@@ -155,7 +156,7 @@ fn footer(theme: &Theme) -> impl IntoElement {
 fn about_text() -> String {
     format!(
         "FerroIDE {VERSION}\n\
-         Build #FE-{VERSION} · Rust {RUST_VERSION}\n\
+         Build #{BUILD_NUMBER} · Rust {RUST_VERSION}\n\
          \n\
          License: {LICENSE}\n\
          \n\

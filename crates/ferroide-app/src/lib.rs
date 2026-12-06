@@ -4,7 +4,11 @@
 //! menus, and the main window.
 
 use ferroide_ui::{components::window::TitleBar, popup::about::AboutPopup};
-use gpui_kit::{application, assets, component::ActiveTheme, div, init, open_window, px, size, App, AppContext, Context, IntoElement, Menu, MenuItem, ParentElement, Render, Styled, Window, WindowBounds, WindowKind, WindowOptions};
+use gpui_kit::{
+    App, AppContext, Context, IntoElement, Menu, MenuItem, ParentElement, Render, Styled, Window,
+    WindowBounds, WindowKind, WindowOptions, application, assets, component::ActiveTheme, div,
+    init, open_window, px, size,
+};
 
 use crate::actions::AboutFerroIDE;
 

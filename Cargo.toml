@@ -3,6 +3,7 @@ members = [
     "crates/ferroide",
     "crates/ferroide-app",
     "crates/ferroide-assets",
+    "crates/ferroide-build-info",
     "crates/ferroide-paths",
     "crates/ferroide-ui",
 ]
@@ -17,6 +18,7 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 ferroide-assets = { path = "crates/ferroide-assets" }
+ferroide-build-info = { path = "crates/ferroide-build-info" }
 ferroide-paths = { path = "crates/ferroide-paths" }
 ferroide-ui = { path = "crates/ferroide-ui" }
 

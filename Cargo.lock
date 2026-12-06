@@ -1659,6 +1659,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferroide-build-info"
+version = "2027.1.0"
+
+[[package]]
 name = "ferroide-paths"
 version = "2027.1.0"
 dependencies = [
@@ -1669,6 +1673,7 @@ dependencies = [
 name = "ferroide-ui"
 version = "2027.1.0"
 dependencies = [
+ "ferroide-build-info",
  "gpui-kit",
 ]
 
