@@ -1,0 +1,71 @@
+//! Main window shell.
+
+pub mod activity_bar;
+pub mod bottom_panel;
+pub mod editor_area;
+pub mod sidebar;
+pub mod status_bar;
+pub mod title_bar;
+
+use gpui_kit::{
+    Context, IntoElement, ParentElement, Render, Styled, Window,
+    component::{ActiveTheme, h_flex, h_resizable, resizable_panel, v_flex, v_resizable},
+    div, px,
+};
+
+use crate::workspace::Workspace;
+
+/// The main FerroIDE window shell.
+pub struct MainWindow;
+
+impl Render for MainWindow {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let workspace = cx.global::<Workspace>();
+
+        v_flex()
+            .size_full()
+            .bg(theme.tokens.title_bar)
+            .text_color(theme.foreground)
+            .child(title_bar::render(theme))
+            .child(
+                h_flex()
+                    .flex_1()
+                    .w_full()
+                    .min_h_0()
+                    .items_stretch()
+                    .child(activity_bar::render_left(theme))
+                    .child(
+                        div().flex_1().h_full().min_w_0().child(
+                            h_resizable("shell-main")
+                                .child(
+                                    resizable_panel()
+                                        .size(px(300.0))
+                                        .size_range(px(200.0)..px(520.0))
+                                        .flex_none()
+                                        .visible(workspace.sidebar_visible)
+                                        .child(sidebar::render(theme)),
+                                )
+                                .child(
+                                    resizable_panel().child(
+                                        v_resizable("shell-editor")
+                                            .child(
+                                                resizable_panel().child(editor_area::render(theme)),
+                                            )
+                                            .child(
+                                                resizable_panel()
+                                                    .size(px(200.0))
+                                                    .size_range(px(100.0)..px(400.0))
+                                                    .flex_none()
+                                                    .visible(workspace.bottom_visible)
+                                                    .child(bottom_panel::render(theme, workspace)),
+                                            ),
+                                    ),
+                                ),
+                        ),
+                    )
+                    .child(activity_bar::render_right(theme)),
+            )
+            .child(status_bar::render(theme))
+    }
+}

@@ -57,6 +57,35 @@ mod tests {
     use super::IDEAssets;
 
     #[test]
+    fn highlight_editor_background_deserializes() {
+        let file = IDEAssets::get("themes/islands-dark.json").expect("theme is embedded");
+        let value: serde_json::Value = serde_json::from_slice(&file.data).expect("valid json");
+        let highlight = value["themes"][0]["highlight"].clone();
+        let style: gpui_kit::component::highlighter::HighlightThemeStyle =
+            serde_json::from_value(highlight).expect("valid style");
+
+        assert_eq!(
+            style.editor_background,
+            Some(gpui_kit::rgb(0x191A1C).into())
+        );
+    }
+
+    #[test]
+    fn applied_theme_uses_the_editor_background() {
+        let file = IDEAssets::get("themes/islands-dark.json").expect("theme is embedded");
+        let set: ThemeSet = serde_json::from_slice(&file.data).expect("valid theme set");
+        let config = std::rc::Rc::new(set.themes[0].clone());
+
+        let mut theme = gpui_kit::component::Theme::default();
+        theme.apply_config(&config);
+
+        assert_eq!(
+            theme.highlight_theme.style.editor_background,
+            Some(gpui_kit::rgb(0x191A1C).into())
+        );
+    }
+
+    #[test]
     fn bundled_theme_parses() {
         let file = IDEAssets::get("themes/islands-dark.json").expect("theme is embedded");
         let set: ThemeSet = serde_json::from_slice(&file.data).expect("valid theme set");
@@ -74,6 +103,10 @@ mod tests {
         assert_eq!(theme.colors.button_primary.as_deref(), Some("#3871E1"));
 
         let highlight = theme.highlight.as_ref().expect("highlight section");
+        assert_eq!(
+            highlight.editor_background,
+            Some(gpui_kit::rgb(0x191A1C).into())
+        );
         assert!(highlight.syntax.keyword.is_some());
         assert!(highlight.syntax.comment_doc.is_some());
     }

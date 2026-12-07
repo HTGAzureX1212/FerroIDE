@@ -2,4 +2,7 @@
 
 use gpui_kit::actions;
 
-actions!(ferroide_app, [AboutFerroIDE]);
+actions!(
+    ferroide_app,
+    [AboutFerroIDE, ToggleSidebar, ToggleBottomPanel]
+);

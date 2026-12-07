@@ -5,17 +5,21 @@
 
 use ferroide_ui::{components::window::TitleBar, popup::about::AboutPopup};
 use gpui_kit::{
-    App, AppContext, Context, IntoElement, Menu, MenuItem, ParentElement, Render, Styled, Window,
-    WindowBounds, WindowKind, WindowOptions, application, assets, component::ActiveTheme, div,
+    App, AppContext, Menu, MenuItem, WindowBounds, WindowKind, WindowOptions, application, assets,
     init, open_window, px, size,
 };
 
-use crate::actions::AboutFerroIDE;
+use crate::{
+    actions::{AboutFerroIDE, ToggleBottomPanel, ToggleSidebar},
+    shell::MainWindow,
+};
 
 mod actions;
 mod fonts;
 pub mod paths;
+mod shell;
 mod theme;
+mod workspace;
 
 /// Start FerroIDE.
 ///
@@ -28,11 +32,17 @@ pub fn run() {
         paths::init(cx);
         fonts::init(cx);
         theme::init(cx);
+        workspace::init(cx);
 
         init_menus(cx);
 
         let options = WindowOptions {
-            window_min_size: None,
+            window_bounds: Some(WindowBounds::centered(
+                None,
+                size(px(1440.0), px(900.0)),
+                cx,
+            )),
+            window_min_size: Some(size(px(900.0), px(600.0))),
             ..TitleBar::window_options()
         };
 
@@ -40,25 +50,21 @@ pub fn run() {
     })
 }
 
-/// The main FerroIDE window shell.
-struct MainWindow;
-
-impl Render for MainWindow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .size_full()
-            .bg(cx.theme().tokens.background)
-            .child(TitleBar::new())
-    }
-}
-
 fn init_menus(cx: &mut App) {
     cx.set_menus(vec![
         Menu::new("FerroIDE").items(vec![MenuItem::action("About FerroIDE", AboutFerroIDE)]),
+        Menu::new("View").items(vec![
+            MenuItem::action("Toggle Sidebar", ToggleSidebar),
+            MenuItem::action("Toggle Bottom Panel", ToggleBottomPanel),
+        ]),
     ]);
 
     cx.on_action(|_: &AboutFerroIDE, cx| {
         show_about_popup(cx);
+    });
+    cx.on_action(|_: &ToggleSidebar, cx| workspace::toggle_sidebar(cx));
+    cx.on_action(|_: &ToggleBottomPanel, cx| {
+        workspace::toggle_bottom_panel(cx);
     });
 }
 
