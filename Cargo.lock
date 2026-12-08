@@ -1670,12 +1670,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferroide-project"
+version = "2027.1.0"
+dependencies = [
+ "ferroide-vfs",
+]
+
+[[package]]
 name = "ferroide-ui"
 version = "2027.1.0"
 dependencies = [
  "ferroide-build-info",
  "gpui-kit",
 ]
+
+[[package]]
+name = "ferroide-vfs"
+version = "2027.1.0"
 
 [[package]]
 name = "filedescriptor"

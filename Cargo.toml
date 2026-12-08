@@ -5,7 +5,9 @@ members = [
     "crates/ferroide-assets",
     "crates/ferroide-build-info",
     "crates/ferroide-paths",
+    "crates/ferroide-project",
     "crates/ferroide-ui",
+    "crates/ferroide-vfs",
 ]
 resolver = "3"
 
@@ -21,6 +23,7 @@ ferroide-assets = { path = "crates/ferroide-assets" }
 ferroide-build-info = { path = "crates/ferroide-build-info" }
 ferroide-paths = { path = "crates/ferroide-paths" }
 ferroide-ui = { path = "crates/ferroide-ui" }
+ferroide-vfs = { path = "crates/ferroide-vfs" }
 
 dirs = "7.0.0"
 gpui-kit = { version = "0.12.0", features = ["gpui-fast"] }
