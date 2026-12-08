@@ -5,12 +5,12 @@
 
 use ferroide_ui::{components::window::TitleBar, popup::about::AboutPopup};
 use gpui_kit::{
-    App, AppContext, Menu, MenuItem, WindowBounds, WindowKind, WindowOptions, application, assets,
-    init, open_window, px, size,
+    App, AppContext, KeyBinding, Menu, MenuItem, WindowBounds, WindowKind, WindowOptions,
+    application, assets, init, open_window, px, size,
 };
 
 use crate::{
-    actions::{AboutFerroIDE, ToggleBottomPanel, ToggleSidebar},
+    actions::{AboutFerroIDE, OpenFolder, ToggleBottomPanel, ToggleSidebar},
     shell::MainWindow,
 };
 
@@ -46,22 +46,32 @@ pub fn run() {
             ..TitleBar::window_options()
         };
 
-        open_window(options, cx, |_, cx| cx.new(|_| MainWindow)).expect("failed to create window");
+        let open = open_window(options, cx, |_, cx| cx.new(|_| MainWindow));
+        cx.spawn(async move |_| {
+            if let Err(error) = open.await {
+                eprintln!("failed to create window: {error}");
+            }
+        })
+        .detach();
     })
 }
 
 fn init_menus(cx: &mut App) {
     cx.set_menus(vec![
         Menu::new("FerroIDE").items(vec![MenuItem::action("About FerroIDE", AboutFerroIDE)]),
+        Menu::new("File").items(vec![MenuItem::action("Open Folder…", OpenFolder)]),
         Menu::new("View").items(vec![
             MenuItem::action("Toggle Sidebar", ToggleSidebar),
             MenuItem::action("Toggle Bottom Panel", ToggleBottomPanel),
         ]),
     ]);
 
+    cx.bind_keys([KeyBinding::new("cmd-o", OpenFolder, None)]);
+
     cx.on_action(|_: &AboutFerroIDE, cx| {
         show_about_popup(cx);
     });
+    cx.on_action(|_: &OpenFolder, cx| workspace::open_folder(cx));
     cx.on_action(|_: &ToggleSidebar, cx| workspace::toggle_sidebar(cx));
     cx.on_action(|_: &ToggleBottomPanel, cx| {
         workspace::toggle_bottom_panel(cx);
@@ -77,5 +87,11 @@ fn show_about_popup(cx: &mut App) {
         ..TitleBar::window_options()
     };
 
-    open_window(options, cx, |_, cx| cx.new(|_| AboutPopup)).expect("failed to show about popup");
+    let open = open_window(options, cx, |_, cx| cx.new(|_| AboutPopup));
+    cx.spawn(async move |_| {
+        if let Err(error) = open.await {
+            eprintln!("failed to show about popup: {error}");
+        }
+    })
+    .detach();
 }

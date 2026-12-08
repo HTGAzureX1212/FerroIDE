@@ -44,7 +44,7 @@ impl Render for MainWindow {
                                         .size_range(px(200.0)..px(520.0))
                                         .flex_none()
                                         .visible(workspace.sidebar_visible)
-                                        .child(sidebar::render(theme)),
+                                        .child(sidebar::render(theme, workspace)),
                                 )
                                 .child(
                                     resizable_panel().child(
@@ -66,6 +66,6 @@ impl Render for MainWindow {
                     )
                     .child(activity_bar::render_right(theme)),
             )
-            .child(status_bar::render(theme))
+            .child(status_bar::render(theme, workspace))
     }
 }

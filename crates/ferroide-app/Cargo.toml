@@ -9,6 +9,8 @@ license = { workspace = true }
 [dependencies]
 ferroide-assets = { workspace = true }
 ferroide-paths = { workspace = true }
+ferroide-project = { workspace = true }
 ferroide-ui = { workspace = true }
+ferroide-vfs = { workspace = true }
 
 gpui-kit = { workspace = true }
