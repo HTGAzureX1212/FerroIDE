@@ -133,7 +133,16 @@ impl Vfs for MemoryVfs {
         }
 
         let mut entries = Vec::new();
-        for (entry_path, node) in nodes.iter() {
+        // Path ordering is component-wise, so every descendant of `path` is
+        // contiguous right after it. Stop at the first key outside the prefix
+        // instead of scanning the whole tree.
+        for (entry_path, node) in nodes.range(path.clone()..) {
+            if entry_path == path {
+                continue;
+            }
+            if !entry_path.as_path().starts_with(path.as_path()) {
+                break;
+            }
             if entry_path.as_path().parent() != Some(path.as_path()) {
                 continue;
             }
@@ -285,6 +294,33 @@ mod tests {
         assert_eq!(entries[0].kind, FileKind::File);
         assert_eq!(entries[1].name, "src");
         assert_eq!(entries[1].kind, FileKind::Directory);
+    }
+
+    #[test]
+    fn read_dir_stops_at_the_prefix_boundary() {
+        let (vfs, root, _) = fixture("read-dir-prefix");
+        let src = root.join("src").expect("join src");
+        let src2 = root.join("src2").expect("join src2");
+
+        vfs.create_dir_all(&src.join("nested").expect("join nested"))
+            .expect("create nested");
+        vfs.create_dir_all(&src2).expect("create src2");
+        vfs.write(&src.join("main.rs").expect("join main"), b"")
+            .expect("write main");
+
+        let entries = vfs.read_dir(&src).expect("read src");
+        let names: Vec<_> = entries
+            .iter()
+            .map(|entry| entry.name.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, ["main.rs", "nested"]);
+
+        let entries = vfs.read_dir(&root).expect("read root");
+        let names: Vec<_> = entries
+            .iter()
+            .map(|entry| entry.name.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, ["src", "src2"]);
     }
 
     #[test]

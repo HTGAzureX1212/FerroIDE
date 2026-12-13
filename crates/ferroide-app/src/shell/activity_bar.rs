@@ -8,20 +8,10 @@ use gpui_kit::{
 
 /// Render the left activity bar.
 pub fn render_left(theme: &Theme) -> impl IntoElement {
-    v_flex()
-        .h_full()
-        .w(px(46.0))
-        .bg(theme.tokens.title_bar)
-        .border_r_1()
-        .border_color(theme.border)
+    v_flex().h_full().w(px(46.0)).bg(theme.tokens.title_bar)
 }
 
 /// Render the right activity bar.
 pub fn render_right(theme: &Theme) -> impl IntoElement {
-    v_flex()
-        .h_full()
-        .w(px(80.0))
-        .bg(theme.tokens.title_bar)
-        .border_l_1()
-        .border_color(theme.border)
+    v_flex().h_full().w(px(80.0)).bg(theme.tokens.title_bar)
 }

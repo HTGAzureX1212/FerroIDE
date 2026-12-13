@@ -1,0 +1,152 @@
+//! UI-thread workspace state for the main window shell.
+//!
+//! This state is intentionally GPUI-global and single-threaded. Background
+//! work must return Send snapshots/events to the UI thread before mutating it.
+//!
+//! The state itself lives here; operations are split by concern:
+//!
+//! - [`project`]: opening, scanning, and navigating the project tree.
+//! - [`editor`]: opening files, tabs, cursor/selection from the mouse.
+//! - [`save`]: saving documents and the unsaved-changes confirmation flow.
+
+pub mod editor;
+pub mod project;
+pub mod save;
+
+use std::{cell::Cell, sync::Arc, time::Duration};
+
+pub use editor::*;
+use ferroide_editor::{DocumentId, EditorState, Offset};
+use ferroide_project::Project;
+use ferroide_vfs::{LocalVfs, Vfs};
+use gpui_kit::{App, FocusHandle, Global, ScrollHandle};
+pub use project::*;
+pub use save::*;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BottomTab {
+    #[default]
+    Problems,
+    Terminal,
+    Output,
+}
+
+impl BottomTab {
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Problems => 0,
+            Self::Terminal => 1,
+            Self::Output => 2,
+        }
+    }
+
+    pub const fn from_index(index: usize) -> Self {
+        match index {
+            1 => Self::Terminal,
+            2 => Self::Output,
+            _ => Self::Problems,
+        }
+    }
+}
+
+/// A close request waiting on the unsaved-changes confirmation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PendingClose {
+    Tab(DocumentId),
+    Window,
+}
+
+pub struct Workspace {
+    /// The VFS shared by project scanning and the editor.
+    pub vfs: Arc<dyn Vfs>,
+    pub project: Option<Project>,
+    pub project_loading: bool,
+    pub project_error: Option<String>,
+    pub editor: EditorState,
+    /// Focus target for the editor text view.
+    pub editor_focus: FocusHandle,
+    pub editor_error: Option<String>,
+    /// Scroll position of the editor text view, kept across frames.
+    pub editor_scroll: ScrollHandle,
+    /// Set by keyboard editing so the view reveals the caret once.
+    pub scroll_to_caret: Cell<bool>,
+    /// Current phase of the blinking caret.
+    pub caret_visible: Cell<bool>,
+    pub sidebar_visible: bool,
+    pub bottom_visible: bool,
+    pub bottom_tab: BottomTab,
+    /// Anchor of an in-progress mouse selection.
+    pub mouse_anchor: Option<Offset>,
+    /// Tab under the pointer, for hover-only controls.
+    pub hovered_tab: Option<DocumentId>,
+    pub pending_close: Option<PendingClose>,
+    pub close_guard_installed: bool,
+}
+
+impl Global for Workspace {}
+
+pub fn init(cx: &mut App) {
+    let editor_focus = cx.focus_handle();
+    cx.set_global(Workspace {
+        vfs: Arc::new(LocalVfs::new()),
+        project: None,
+        project_loading: false,
+        project_error: None,
+        editor: EditorState::default(),
+        editor_focus,
+        editor_error: None,
+        editor_scroll: ScrollHandle::new(),
+        scroll_to_caret: Cell::new(false),
+        caret_visible: Cell::new(true),
+        sidebar_visible: true,
+        bottom_visible: false,
+        bottom_tab: BottomTab::Problems,
+        mouse_anchor: None,
+        hovered_tab: None,
+        pending_close: None,
+        close_guard_installed: false,
+    });
+
+    start_caret_blink(cx);
+}
+
+/// Toggle the caret visibility on a timer while a document is open.
+fn start_caret_blink(cx: &mut App) {
+    const BLINK_INTERVAL: Duration = Duration::from_millis(530);
+
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor().timer(BLINK_INTERVAL).await;
+
+            let toggled = cx.update(|cx| {
+                let workspace = cx.global::<Workspace>();
+                if workspace.editor.active_document().is_none() {
+                    workspace.caret_visible.set(true);
+                    return false;
+                }
+                workspace.caret_visible.set(!workspace.caret_visible.get());
+                true
+            });
+
+            if toggled {
+                cx.update(|cx| cx.refresh_windows());
+            }
+        }
+    })
+    .detach();
+}
+
+pub fn toggle_sidebar(cx: &mut App) {
+    cx.global_mut::<Workspace>().sidebar_visible ^= true;
+    cx.refresh_windows();
+}
+
+pub fn toggle_bottom_panel(cx: &mut App) {
+    cx.global_mut::<Workspace>().bottom_visible ^= true;
+    cx.refresh_windows();
+}
+
+pub fn select_bottom_tab(cx: &mut App, tab: BottomTab) {
+    cx.global_mut::<Workspace>().bottom_tab = tab;
+    cx.refresh_windows();
+}

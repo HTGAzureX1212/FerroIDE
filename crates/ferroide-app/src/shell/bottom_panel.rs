@@ -22,24 +22,18 @@ pub fn render(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
         .size_full()
         .bg(theme.tokens.background)
         .child(
-            div()
-                .h(px(34.0))
-                .w_full()
-                .bg(theme.tokens.tab_bar)
-                .border_b_1()
-                .border_color(theme.border)
-                .child(
-                    TabBar::new("bottom-tabs")
-                        .children([
-                            Tab::new().label("Problems"),
-                            Tab::new().label("Terminal"),
-                            Tab::new().label("Output"),
-                        ])
-                        .selected_index(workspace.bottom_tab.index())
-                        .on_click(|index, _, cx| {
-                            workspace::select_bottom_tab(cx, BottomTab::from_index(*index));
-                        }),
-                ),
+            div().h(px(34.0)).w_full().bg(theme.tokens.tab_bar).child(
+                TabBar::new("bottom-tabs")
+                    .children([
+                        Tab::new().label("Problems"),
+                        Tab::new().label("Terminal"),
+                        Tab::new().label("Output"),
+                    ])
+                    .selected_index(workspace.bottom_tab.index())
+                    .on_click(|index, _, cx| {
+                        workspace::select_bottom_tab(cx, BottomTab::from_index(*index));
+                    }),
+            ),
         )
         .child(
             v_flex()

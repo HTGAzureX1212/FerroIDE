@@ -6,15 +6,19 @@
 use ferroide_ui::{components::window::TitleBar, popup::about::AboutPopup};
 use gpui_kit::{
     App, AppContext, KeyBinding, Menu, MenuItem, WindowBounds, WindowKind, WindowOptions,
-    application, assets, init, open_window, px, size,
+    application, init, open_window, px, size,
 };
 
 use crate::{
-    actions::{AboutFerroIDE, OpenFolder, ToggleBottomPanel, ToggleSidebar},
+    actions::{
+        AboutFerroIDE, CloseTab, OpenFolder, Redo, SaveDocument, ToggleBottomPanel, ToggleSidebar,
+        Undo,
+    },
     shell::MainWindow,
 };
 
 mod actions;
+mod app_assets;
 mod fonts;
 pub mod paths;
 mod shell;
@@ -26,7 +30,7 @@ mod workspace;
 /// Initializes GPUI and the application-owned state, registers the bundled
 /// fonts and theme, then opens the main window.
 pub fn run() {
-    application().with_assets(assets::Assets).run(|cx| {
+    application().with_assets(app_assets::Assets).run(|cx| {
         init(cx);
 
         paths::init(cx);
@@ -59,19 +63,37 @@ pub fn run() {
 fn init_menus(cx: &mut App) {
     cx.set_menus(vec![
         Menu::new("FerroIDE").items(vec![MenuItem::action("About FerroIDE", AboutFerroIDE)]),
-        Menu::new("File").items(vec![MenuItem::action("Open Folder…", OpenFolder)]),
+        Menu::new("File").items(vec![
+            MenuItem::action("Open Folder…", OpenFolder),
+            MenuItem::action("Save", SaveDocument),
+            MenuItem::action("Close Tab", CloseTab),
+        ]),
+        Menu::new("Edit").items(vec![
+            MenuItem::action("Undo", Undo),
+            MenuItem::action("Redo", Redo),
+        ]),
         Menu::new("View").items(vec![
             MenuItem::action("Toggle Sidebar", ToggleSidebar),
             MenuItem::action("Toggle Bottom Panel", ToggleBottomPanel),
         ]),
     ]);
 
-    cx.bind_keys([KeyBinding::new("cmd-o", OpenFolder, None)]);
+    cx.bind_keys([
+        KeyBinding::new("cmd-o", OpenFolder, None),
+        KeyBinding::new("cmd-s", SaveDocument, None),
+        KeyBinding::new("cmd-w", CloseTab, None),
+        KeyBinding::new("cmd-z", Undo, None),
+        KeyBinding::new("cmd-shift-z", Redo, None),
+    ]);
 
     cx.on_action(|_: &AboutFerroIDE, cx| {
         show_about_popup(cx);
     });
     cx.on_action(|_: &OpenFolder, cx| workspace::open_folder(cx));
+    cx.on_action(|_: &SaveDocument, cx| workspace::save_active_document(cx));
+    cx.on_action(|_: &CloseTab, cx| workspace::close_active_tab(cx));
+    cx.on_action(|_: &Undo, cx| workspace::undo(cx));
+    cx.on_action(|_: &Redo, cx| workspace::redo(cx));
     cx.on_action(|_: &ToggleSidebar, cx| workspace::toggle_sidebar(cx));
     cx.on_action(|_: &ToggleBottomPanel, cx| {
         workspace::toggle_bottom_panel(cx);

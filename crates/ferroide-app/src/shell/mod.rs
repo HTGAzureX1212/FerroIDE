@@ -3,13 +3,16 @@
 pub mod activity_bar;
 pub mod bottom_panel;
 pub mod editor_area;
+pub mod file_icon;
+pub mod icons;
 pub mod sidebar;
 pub mod status_bar;
 pub mod title_bar;
 
 use gpui_kit::{
     Context, IntoElement, ParentElement, Render, Styled, Window,
-    component::{ActiveTheme, h_flex, h_resizable, resizable_panel, v_flex, v_resizable},
+    base::{h_resizable, v_resizable},
+    component::{ActiveTheme, h_flex, resizable_panel, v_flex},
     div, px,
 };
 
@@ -19,7 +22,21 @@ use crate::workspace::Workspace;
 pub struct MainWindow;
 
 impl Render for MainWindow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !cx.global::<Workspace>().close_guard_installed {
+            cx.global_mut::<Workspace>().close_guard_installed = true;
+            window.on_window_should_close(cx, |_, cx| {
+                if cx.global::<Workspace>().editor.has_dirty() {
+                    cx.global_mut::<Workspace>().pending_close =
+                        Some(crate::workspace::PendingClose::Window);
+                    cx.refresh_windows();
+                    false
+                } else {
+                    true
+                }
+            });
+        }
+
         let theme = cx.theme();
         let workspace = cx.global::<Workspace>();
 
@@ -49,9 +66,9 @@ impl Render for MainWindow {
                                 .child(
                                     resizable_panel().child(
                                         v_resizable("shell-editor")
-                                            .child(
-                                                resizable_panel().child(editor_area::render(theme)),
-                                            )
+                                            .child(resizable_panel().child(editor_area::render(
+                                                theme, workspace, window,
+                                            )))
                                             .child(
                                                 resizable_panel()
                                                     .size(px(200.0))

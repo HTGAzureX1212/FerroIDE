@@ -13,7 +13,7 @@
 //! [`ScanOptions::shallow_names`] are retained as nodes but marked
 //! [`ProjectNode::pruned`] instead of being walked.
 
-use std::{collections::HashSet, io};
+use std::{collections::HashSet, io, path::Component, sync::Arc};
 
 pub use ferroide_vfs::FileKind;
 use ferroide_vfs::{Vfs, VfsPath};
@@ -21,7 +21,8 @@ use ferroide_vfs::{Vfs, VfsPath};
 /// One entry in the scanned project tree.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectNode {
-    pub name: String,
+    /// Shared so tree rows can clone it into a text element for free.
+    pub name: Arc<str>,
     pub path: VfsPath,
     pub kind: FileKind,
     pub children: Vec<ProjectNode>,
@@ -118,11 +119,11 @@ impl Project {
         expanded.insert(root.clone());
 
         Ok(Self {
-            root,
+            root: root.clone(),
             name,
             tree,
             expanded,
-            selected: None,
+            selected: Some(root),
         })
     }
 
@@ -194,18 +195,40 @@ impl Project {
         true
     }
 
+    /// Collapse every directory except the root.
+    pub fn collapse_all(&mut self) {
+        self.expanded.clear();
+        self.expanded.insert(self.root.clone());
+    }
+
     /// Flatten the tree into the rows a project view should render.
     ///
     /// The root is always included. Children are included when their parent is
-    /// expanded.
-    pub fn visible_entries(&self) -> Vec<VisibleEntry<'_>> {
-        let mut entries = Vec::new();
-        self.push_visible(&self.tree, 0, &mut entries);
-        entries
+    /// expanded. This is a lazy iterator, so rendering does not allocate a
+    /// vector of every visible row.
+    pub fn visible_entries(&self) -> VisibleEntries<'_> {
+        VisibleEntries::new(self)
     }
 
+    /// Find a node by path.
+    ///
+    /// Walks only the components below the root instead of searching the
+    /// whole tree.
     pub fn find(&self, path: &VfsPath) -> Option<&ProjectNode> {
-        find_node(&self.tree, path)
+        let relative = path.as_path().strip_prefix(self.root.as_path()).ok()?;
+        let mut node = &self.tree;
+
+        for component in relative.components() {
+            let Component::Normal(part) = component else {
+                return None;
+            };
+            node = node
+                .children
+                .iter()
+                .find(|child| child.path.file_name() == Some(part))?;
+        }
+
+        Some(node)
     }
 
     /// Return the path from the root to the selected node, inclusive.
@@ -213,28 +236,59 @@ impl Project {
         let Some(selected) = self.selected.as_ref() else {
             return Vec::new();
         };
+        let Ok(relative) = selected.as_path().strip_prefix(self.root.as_path()) else {
+            return Vec::new();
+        };
 
-        let mut chain = Vec::new();
-        if collect_chain(&self.tree, selected, &mut chain) {
-            chain
-        } else {
-            Vec::new()
+        let mut chain = vec![&self.tree];
+        let mut node = &self.tree;
+
+        for component in relative.components() {
+            let Component::Normal(part) = component else {
+                return Vec::new();
+            };
+            let Some(child) = node
+                .children
+                .iter()
+                .find(|child| child.path.file_name() == Some(part))
+            else {
+                return Vec::new();
+            };
+            chain.push(child);
+            node = child;
+        }
+
+        chain
+    }
+}
+
+/// Lazy depth-first iterator over visible project rows.
+pub struct VisibleEntries<'a> {
+    expanded: &'a HashSet<VfsPath>,
+    stack: Vec<(&'a ProjectNode, usize)>,
+}
+
+impl<'a> VisibleEntries<'a> {
+    fn new(project: &'a Project) -> Self {
+        Self {
+            expanded: &project.expanded,
+            stack: vec![(&project.tree, 0)],
         }
     }
+}
 
-    fn push_visible<'a>(
-        &'a self,
-        node: &'a ProjectNode,
-        depth: usize,
-        out: &mut Vec<VisibleEntry<'a>>,
-    ) {
-        out.push(VisibleEntry { depth, node });
+impl<'a> Iterator for VisibleEntries<'a> {
+    type Item = VisibleEntry<'a>;
 
-        if node.is_dir() && self.is_expanded(&node.path) {
-            for child in &node.children {
-                self.push_visible(child, depth + 1, out);
-            }
+    fn next(&mut self) -> Option<Self::Item> {
+        let (node, depth) = self.stack.pop()?;
+
+        if node.is_dir() && self.expanded.contains(&node.path) {
+            self.stack
+                .extend(node.children.iter().rev().map(|child| (child, depth + 1)));
         }
+
+        Some(VisibleEntry { depth, node })
     }
 }
 
@@ -247,14 +301,17 @@ fn scan_directory(
     budget: &mut usize,
 ) -> ProjectNode {
     let mut node = ProjectNode {
-        name,
+        name: Arc::from(name),
         path,
         kind: FileKind::Directory,
         children: Vec::new(),
         pruned: false,
     };
 
-    if depth >= options.max_depth || *budget == 0 || options.shallow_names.contains(&node.name) {
+    if depth >= options.max_depth
+        || *budget == 0
+        || options.shallow_names.contains(node.name.as_ref())
+    {
         node.pruned = true;
         return node;
     }
@@ -272,31 +329,34 @@ fn scan_directory(
             .hidden_names
             .contains(entry.name.to_string_lossy().as_ref())
     });
+    // Compute the display name and its lowercase sort key once per entry.
+    // Doing this inside the comparator allocated on every comparison.
+    let mut entries: Vec<_> = entries
+        .into_iter()
+        .map(|entry| {
+            let name = entry.name.to_string_lossy().into_owned();
+            let sort_key = name.to_lowercase();
+            (entry.kind, name, sort_key, entry.path)
+        })
+        .collect();
     entries.sort_by(|a, b| {
-        b.kind
-            .is_dir()
-            .cmp(&a.kind.is_dir())
-            .then_with(|| {
-                a.name
-                    .to_string_lossy()
-                    .to_lowercase()
-                    .cmp(&b.name.to_string_lossy().to_lowercase())
-            })
-            .then_with(|| a.name.cmp(&b.name))
+        b.0.is_dir()
+            .cmp(&a.0.is_dir())
+            .then_with(|| a.2.cmp(&b.2))
+            .then_with(|| a.1.cmp(&b.1))
     });
 
-    for entry in entries {
+    for (kind, child_name, _, child_path) in entries {
         if *budget == 0 {
             node.pruned = true;
             break;
         }
         *budget -= 1;
 
-        let child_name = entry.name.to_string_lossy().into_owned();
-        if entry.kind.is_dir() {
+        if kind.is_dir() {
             node.children.push(scan_directory(
                 vfs,
-                entry.path,
+                child_path,
                 child_name,
                 depth + 1,
                 options,
@@ -304,9 +364,9 @@ fn scan_directory(
             ));
         } else {
             node.children.push(ProjectNode {
-                name: child_name,
-                path: entry.path,
-                kind: entry.kind,
+                name: Arc::from(child_name),
+                path: child_path,
+                kind,
                 children: Vec::new(),
                 pruned: false,
             });
@@ -314,36 +374,6 @@ fn scan_directory(
     }
 
     node
-}
-
-fn find_node<'a>(node: &'a ProjectNode, path: &VfsPath) -> Option<&'a ProjectNode> {
-    if &node.path == path {
-        return Some(node);
-    }
-
-    node.children
-        .iter()
-        .find_map(|child| find_node(child, path))
-}
-
-fn collect_chain<'a>(
-    node: &'a ProjectNode,
-    target: &VfsPath,
-    chain: &mut Vec<&'a ProjectNode>,
-) -> bool {
-    chain.push(node);
-    if &node.path == target {
-        return true;
-    }
-
-    for child in &node.children {
-        if collect_chain(child, target, chain) {
-            return true;
-        }
-    }
-
-    chain.pop();
-    false
 }
 
 #[cfg(test)]
@@ -393,7 +423,7 @@ mod tests {
             .tree()
             .children
             .iter()
-            .map(|node| node.name.as_str())
+            .map(|node| node.name.as_ref())
             .collect();
 
         assert_eq!(names, ["a", "target", ".gitignore", "b.txt"]);
@@ -419,8 +449,7 @@ mod tests {
         let mut project = Project::scan(&vfs, root.clone()).expect("scan project");
         let visible: Vec<_> = project
             .visible_entries()
-            .into_iter()
-            .map(|entry| entry.node.name.as_str())
+            .map(|entry| entry.node.name.as_ref())
             .collect();
         assert_eq!(visible, ["visible-entries", "a"]);
 
@@ -428,8 +457,7 @@ mod tests {
         assert!(project.expand(&a));
         let visible: Vec<_> = project
             .visible_entries()
-            .into_iter()
-            .map(|entry| entry.node.name.as_str())
+            .map(|entry| entry.node.name.as_ref())
             .collect();
         assert_eq!(visible, ["visible-entries", "a", "sub", "x.rs"]);
 
@@ -437,16 +465,22 @@ mod tests {
         assert!(project.expand(&sub));
         let visible: Vec<_> = project
             .visible_entries()
-            .into_iter()
-            .map(|entry| entry.node.name.as_str())
+            .map(|entry| entry.node.name.as_ref())
             .collect();
         assert_eq!(visible, ["visible-entries", "a", "sub", "y.rs", "x.rs"]);
 
         assert!(project.collapse(&a));
         let visible: Vec<_> = project
             .visible_entries()
-            .into_iter()
-            .map(|entry| entry.node.name.as_str())
+            .map(|entry| entry.node.name.as_ref())
+            .collect();
+        assert_eq!(visible, ["visible-entries", "a"]);
+
+        assert!(project.expand(&a));
+        project.collapse_all();
+        let visible: Vec<_> = project
+            .visible_entries()
+            .map(|entry| entry.node.name.as_ref())
             .collect();
         assert_eq!(visible, ["visible-entries", "a"]);
     }
@@ -458,6 +492,8 @@ mod tests {
         write(&vfs, &root, "b.txt");
 
         let mut project = Project::scan(&vfs, root.clone()).expect("scan project");
+        assert_eq!(project.selected(), Some(&root));
+
         let selected = root.join("a/sub/y.rs").expect("join selected");
 
         assert!(project.select(&selected));
@@ -466,7 +502,7 @@ mod tests {
         let breadcrumbs: Vec<_> = project
             .breadcrumbs()
             .into_iter()
-            .map(|node| node.name.as_str())
+            .map(|node| node.name.as_ref())
             .collect();
         assert_eq!(breadcrumbs, ["selection", "a", "sub", "y.rs"]);
 
@@ -512,7 +548,7 @@ mod tests {
         let main = project
             .find(&root.join("src/main.rs").expect("join main"))
             .expect("main.rs");
-        assert_eq!(main.name, "main.rs");
+        assert_eq!(main.name.as_ref(), "main.rs");
         assert_eq!(main.kind, FileKind::File);
 
         let _ = fs::remove_dir_all(root.as_path());

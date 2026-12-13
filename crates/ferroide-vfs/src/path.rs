@@ -47,6 +47,13 @@ impl VfsPath {
         &self.path
     }
 
+    /// Borrow the shared path allocation without copying.
+    ///
+    /// Useful for `ElementId::Path`, which needs an `Arc<Path>`.
+    pub fn shared_path(&self) -> Arc<Path> {
+        self.path.clone()
+    }
+
     pub fn into_path_buf(self) -> PathBuf {
         self.path.to_path_buf()
     }
