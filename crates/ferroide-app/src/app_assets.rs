@@ -39,10 +39,15 @@ mod tests {
     #[test]
     fn serves_ferroide_icons() {
         let icon = Assets
-            .load("ferroide/icons/jetbrains/rust.svg")
+            .load("ferroide/icons/folder.svg")
             .expect("asset load");
-        let icon = icon.expect("rust icon is bundled");
+        let icon = icon.expect("folder icon is bundled");
         assert!(icon.starts_with(b"<"));
+
+        let toml = Assets
+            .load("ferroide/icons/file-types/toml.svg")
+            .expect("asset load");
+        assert!(toml.is_some());
     }
 
     #[test]
@@ -51,7 +56,7 @@ mod tests {
         assert!(found.is_some());
 
         let missing = Assets
-            .load("ferroide/icons/jetbrains/missing.svg")
+            .load("ferroide/icons/missing.svg")
             .expect("asset load");
         assert!(missing.is_none());
     }

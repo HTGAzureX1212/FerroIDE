@@ -1,7 +1,7 @@
 //! Keyboard editing for the active document.
 
 use ferroide_editor::Motion;
-use gpui_kit::{App, KeyDownEvent, Window};
+use gpui_kit::{App, ClipboardItem, KeyDownEvent, Window};
 
 use crate::workspace::{self, Workspace};
 
@@ -14,6 +14,10 @@ pub fn handle_key(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
         workspace::confirm_cancel(cx);
         return;
     }
+
+    // Clipboard work happens after the document borrow ends.
+    let mut copy_text: Option<String> = None;
+    let mut paste = false;
 
     let handled = {
         let workspace = cx.global_mut::<Workspace>();
@@ -94,6 +98,22 @@ pub fn handle_key(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
                 document.select_all();
                 true
             }
+            "c" if modifiers.platform => {
+                copy_text = Some(document.selected_text().to_string());
+                true
+            }
+            "x" if modifiers.platform => {
+                let text = document.selected_text().to_string();
+                if !text.is_empty() {
+                    copy_text = Some(text);
+                    document.insert_text("");
+                }
+                true
+            }
+            "v" if modifiers.platform => {
+                paste = true;
+                true
+            }
             _ => {
                 if modifiers.platform || modifiers.control {
                     false
@@ -106,6 +126,19 @@ pub fn handle_key(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
             }
         }
     };
+
+    if let Some(text) = copy_text
+        && !text.is_empty()
+    {
+        cx.write_to_clipboard(ClipboardItem::new_string(text));
+    }
+
+    if paste
+        && let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
+        && let Some(document) = cx.global_mut::<Workspace>().editor.active_document_mut()
+    {
+        document.insert_text(&text);
+    }
 
     if handled {
         let workspace = cx.global::<Workspace>();

@@ -1,19 +1,17 @@
 //! Editor tab strip.
 
+use ferroide_assets::{file_type::file_icon, icons::JbIcon};
 use ferroide_editor::{Document, DocumentId, EditorState};
 use gpui_kit::{
     ElementId, Hsla, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled,
-    component::{Sizable, Theme, h_flex},
+    component::{Theme, h_flex},
     div,
     prelude::FluentBuilder,
     px,
 };
 
-use crate::{
-    shell::{file_icon, icons::JbIcon},
-    workspace,
-};
+use crate::workspace;
 
 /// Render the open-document tabs.
 pub fn tab_bar(
@@ -55,14 +53,11 @@ fn tab_item(
     let title = document
         .map(|document| document.title().to_string())
         .unwrap_or_default();
-    let icon = document
-        .map(|document| {
-            file_icon::file_icon(
-                document.title(),
-                document.path().and_then(|path| path.extension()),
-            )
-        })
-        .unwrap_or(JbIcon::Text);
+    let icon = file_icon(
+        document
+            .and_then(|document| document.path())
+            .and_then(|path| path.extension()),
+    );
 
     h_flex()
         .id(ElementId::named_usize("editor-tab", id.get() as usize))
@@ -100,7 +95,7 @@ fn tab_item(
             }
         })
         .on_click(move |_, _, cx| workspace::activate_tab(cx, id))
-        .child(icon.icon().with_size(px(16.0)).flex_shrink_0())
+        .child(icon.img().w(px(16.0)).h(px(16.0)).flex_shrink_0())
         .child(div().min_w_0().truncate().child(SharedString::from(title)))
         .child(
             div()
@@ -117,12 +112,7 @@ fn tab_item(
                         .on_click(move |_, _, cx| {
                             workspace::close_tab(cx, id);
                         })
-                        .child(
-                            JbIcon::Close
-                                .icon()
-                                .with_size(px(12.0))
-                                .text_color(theme.muted_foreground),
-                        )
+                        .child(JbIcon::Close.img().w(px(12.0)).h(px(12.0)))
                 })
                 .when(!show_close && dirty, |this| {
                     this.child(

@@ -2,24 +2,18 @@
 
 use std::path::Path;
 
+use ferroide_assets::{file_type::file_icon, icons::JbIcon};
 use ferroide_project::{Project, VisibleEntry};
 use gpui_kit::{
-    App, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled,
-    component::{
-        Sizable, Theme,
-        button::{Button, ButtonVariants},
-        h_flex, v_flex,
-    },
+    AnyElement, App, AppContext, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    SharedString, StatefulInteractiveElement, Styled,
+    component::{Theme, h_flex, tooltip::Tooltip, v_flex},
     div,
     prelude::FluentBuilder,
     px,
 };
 
-use crate::{
-    shell::icons::JbIcon,
-    workspace::{self, Workspace},
-};
+use crate::workspace::{self, Workspace};
 
 const ROW_HEIGHT: f32 = 24.0;
 const INDENT: f32 = 14.0;
@@ -57,12 +51,7 @@ fn header(theme: &Theme) -> impl IntoElement {
                         .text_color(theme.foreground)
                         .child("Project"),
                 )
-                .child(
-                    JbIcon::ChevronDown
-                        .icon()
-                        .with_size(px(12.0))
-                        .text_color(theme.muted_foreground),
-                ),
+                .child(JbIcon::ChevronDown.img().w(px(12.0)).h(px(12.0))),
         )
         .child(div().flex_1())
         .child(header_button(
@@ -88,22 +77,20 @@ fn header_button(
     theme: &Theme,
     action: Option<fn(&mut App)>,
 ) -> impl IntoElement {
-    let button = Button::new(id)
-        .ghost()
-        .with_size(px(22.0))
-        .icon(
-            icon.icon()
-                .with_size(px(14.0))
-                .text_color(theme.muted_foreground),
-        )
-        .tooltip(tooltip);
-
-    match action {
-        Some(action) => button
-            .on_click(move |_, _, cx| action(cx))
-            .into_any_element(),
-        None => button.into_any_element(),
-    }
+    div()
+        .id(id)
+        .size(px(22.0))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(4.0))
+        .hover(|this| this.bg(theme.list_hover))
+        .tooltip(move |_, cx| cx.new(|_| Tooltip::new(tooltip)).into())
+        .when_some(action, |this, action| {
+            this.on_click(move |_, _, cx| action(cx))
+        })
+        .child(icon.img().w(px(14.0)).h(px(14.0)))
 }
 
 fn body(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
@@ -149,7 +136,7 @@ fn state(icon: JbIcon, title: &str, detail: Option<&str>, theme: &Theme) -> impl
         .justify_center()
         .gap(px(7.0))
         .p(px(18.0))
-        .child(icon.icon().with_size(px(26.0)))
+        .child(icon.img().w(px(26.0)).h(px(26.0)))
         .child(
             div()
                 .text_size(px(12.5))
@@ -189,10 +176,18 @@ fn tree_row(
         theme.sidebar_foreground
     };
 
-    let icon = if is_dir {
+    let icon: AnyElement = if is_dir {
         JbIcon::Folder
+            .img()
+            .w(px(16.0))
+            .h(px(16.0))
+            .into_any_element()
     } else {
-        crate::shell::file_icon::file_icon(node.name.as_ref(), node.path.extension())
+        file_icon(node.path.extension())
+            .img()
+            .w(px(16.0))
+            .h(px(16.0))
+            .into_any_element()
     };
 
     let shows_chevron = is_dir && (!node.pruned || !node.children.is_empty());
@@ -226,14 +221,15 @@ fn tree_row(
             } else {
                 JbIcon::ChevronRight
             })
-            .icon()
-            .with_size(px(12.0))
+            .img()
+            .w(px(12.0))
+            .h(px(12.0))
             .flex_shrink_0()
             .into_any_element()
         } else {
             div().w(px(12.0)).flex_shrink_0().into_any_element()
         })
-        .child(icon.icon().with_size(px(16.0)).flex_shrink_0())
+        .child(icon)
         .child(
             div()
                 .flex_shrink_0()

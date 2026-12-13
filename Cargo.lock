@@ -1644,6 +1644,7 @@ name = "ferroide-assets"
 version = "2027.1.0"
 dependencies = [
  "gpui-kit",
+ "resvg",
  "rust-embed",
  "serde_json",
 ]

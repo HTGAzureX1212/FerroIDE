@@ -1,0 +1,71 @@
+//! One rendered line: selection band, text, and caret.
+
+use gpui_kit::{
+    IntoElement, ParentElement, Pixels, SharedString, Styled,
+    component::{Theme, h_flex},
+    div,
+    prelude::FluentBuilder,
+    px,
+};
+
+use super::{FONT_SIZE, LINE_HEIGHT, selection::SelectionSegment};
+
+pub fn line_row(
+    theme: &Theme,
+    line_text: &str,
+    mono: &SharedString,
+    gutter_width: f32,
+    caret_x: Option<Pixels>,
+    segment: Option<SelectionSegment>,
+) -> impl IntoElement {
+    h_flex()
+        .relative()
+        .h(px(LINE_HEIGHT))
+        .items_center()
+        .when_some(segment, |this, segment| {
+            this.child(
+                div()
+                    .absolute()
+                    .left(px(gutter_width + segment.start))
+                    .top_0()
+                    .w(px((segment.end - segment.start).max(2.0)))
+                    .h(px(LINE_HEIGHT))
+                    .when(segment.round_left, |this| this.rounded_l(px(3.0)))
+                    .when(segment.round_right, |this| this.rounded_r(px(3.0)))
+                    .bg(theme.list_active),
+            )
+        })
+        .child(div().flex_shrink_0().w(px(gutter_width)))
+        .child(
+            div()
+                .relative()
+                .flex_shrink_0()
+                .h(px(LINE_HEIGHT))
+                .whitespace_nowrap()
+                .font_family(mono.clone())
+                .text_size(px(FONT_SIZE))
+                .line_height(px(LINE_HEIGHT))
+                .text_color(
+                    theme
+                        .highlight_theme
+                        .style
+                        .editor_foreground
+                        .unwrap_or(theme.foreground),
+                )
+                .when(!line_text.is_empty(), |this| {
+                    this.child(SharedString::from(line_text.to_string()))
+                })
+                .when_some(caret_x, |this, x| {
+                    // Absolute so the caret never changes the line's width.
+                    this.child(
+                        div()
+                            .absolute()
+                            .left(x)
+                            .top(px(2.0))
+                            .w(px(1.5))
+                            .h(px(16.0))
+                            .bg(theme.foreground),
+                    )
+                }),
+        )
+}

@@ -3,8 +3,6 @@
 pub mod activity_bar;
 pub mod bottom_panel;
 pub mod editor_area;
-pub mod file_icon;
-pub mod icons;
 pub mod sidebar;
 pub mod status_bar;
 pub mod title_bar;
