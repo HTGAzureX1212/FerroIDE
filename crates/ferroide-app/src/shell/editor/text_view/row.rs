@@ -1,7 +1,7 @@
 //! One rendered line: selection band, text, and caret.
 
 use gpui_kit::{
-    IntoElement, ParentElement, Pixels, SharedString, Styled,
+    IntoElement, ParentElement, Pixels, SharedString, Styled, StyledText, TextRun,
     component::{Theme, h_flex},
     div,
     prelude::FluentBuilder,
@@ -17,6 +17,7 @@ pub fn line_row(
     gutter_width: f32,
     caret_x: Option<Pixels>,
     segment: Option<SelectionSegment>,
+    runs: Vec<TextRun>,
 ) -> impl IntoElement {
     h_flex()
         .relative()
@@ -53,7 +54,11 @@ pub fn line_row(
                         .unwrap_or(theme.foreground),
                 )
                 .when(!line_text.is_empty(), |this| {
-                    this.child(SharedString::from(line_text.to_string()))
+                    // One shaped line with styled runs: splitting the text into
+                    // separate elements would change glyph widths.
+                    this.child(
+                        StyledText::new(SharedString::from(line_text.to_string())).with_runs(runs),
+                    )
                 })
                 .when_some(caret_x, |this, x| {
                     // Absolute so the caret never changes the line's width.

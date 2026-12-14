@@ -10,6 +10,7 @@ license = { workspace = true }
 ferroide-assets = { workspace = true }
 ferroide-build-info = { workspace = true }
 ferroide-editor = { workspace = true }
+ferroide-language = { workspace = true }
 ferroide-paths = { workspace = true }
 ferroide-project = { workspace = true }
 ferroide-ui = { workspace = true }
@@ -17,3 +18,12 @@ ferroide-vfs = { workspace = true }
 
 dirs = { workspace = true }
 gpui-kit = { workspace = true }
+# Enables the tree-sitter grammars in gpui-component (features unify with
+# gpui-kit's copy of the same crate).
+gpui-component = { version = "0.13.0", default-features = false, features = [
+    "tree-sitter",
+    "tree-sitter-markdown",
+    "tree-sitter-rust",
+    "tree-sitter-toml",
+    "tree-sitter-yaml",
+] }

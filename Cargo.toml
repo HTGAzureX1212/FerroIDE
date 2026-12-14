@@ -5,6 +5,7 @@ members = [
     "crates/ferroide-assets",
     "crates/ferroide-build-info",
     "crates/ferroide-editor",
+    "crates/ferroide-language",
     "crates/ferroide-paths",
     "crates/ferroide-project",
     "crates/ferroide-ui",
@@ -23,6 +24,7 @@ license = "Apache-2.0"
 ferroide-assets = { path = "crates/ferroide-assets" }
 ferroide-build-info = { path = "crates/ferroide-build-info" }
 ferroide-editor = { path = "crates/ferroide-editor" }
+ferroide-language = { path = "crates/ferroide-language" }
 ferroide-paths = { path = "crates/ferroide-paths" }
 ferroide-project = { path = "crates/ferroide-project" }
 ferroide-ui = { path = "crates/ferroide-ui" }

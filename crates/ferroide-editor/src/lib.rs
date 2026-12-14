@@ -11,7 +11,6 @@
 mod buffer;
 mod document;
 mod history;
-mod language;
 mod line_index;
 mod position;
 mod selection;
@@ -20,7 +19,6 @@ mod state;
 pub use buffer::{TextBuffer, clamp_char_boundary};
 pub use document::{Document, LineEnding, MAX_FILE_SIZE, Motion};
 pub use history::{Edit, EditKind, History};
-pub use language::LanguageId;
 pub use line_index::LineIndex;
 pub use position::{Offset, Position};
 pub use selection::Selection;

@@ -87,6 +87,8 @@ fn init_menus(cx: &mut App) {
         KeyBinding::new("cmd-w", CloseTab, None),
         KeyBinding::new("cmd-z", Undo, None),
         KeyBinding::new("cmd-shift-z", Redo, None),
+        KeyBinding::new("cmd-b", ToggleSidebar, None),
+        KeyBinding::new("cmd-j", ToggleBottomPanel, None),
     ]);
 
     cx.on_action(|_: &AboutFerroIDE, cx| {

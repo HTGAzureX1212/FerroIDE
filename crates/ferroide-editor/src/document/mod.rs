@@ -14,7 +14,7 @@ pub use motion::Motion;
 use motion::{is_word_char, next_boundary, prev_boundary, word_left, word_right};
 
 use crate::{
-    EditKind, History, LanguageId, LineIndex, Offset, Position, Selection, TextBuffer,
+    EditKind, History, LineIndex, Offset, Position, Selection, TextBuffer,
     buffer::clamp_char_boundary,
 };
 
@@ -39,7 +39,6 @@ pub struct Document {
     /// Column kept while moving vertically through shorter lines.
     preferred_column: Option<usize>,
     line_ending: LineEnding,
-    language: LanguageId,
     revision: u64,
     history: History,
     saved_len: u64,
@@ -83,7 +82,6 @@ impl Document {
 
         let line_ending = LineEnding::detect(&raw);
         let text = line_ending.to_lf(raw);
-        let language = LanguageId::from_path(&path);
         let title = title_for(&path);
 
         Ok(Self {
@@ -94,7 +92,6 @@ impl Document {
             selection: Selection::caret(Offset::ZERO),
             preferred_column: None,
             line_ending,
-            language,
             revision: 0,
             history: History::default(),
             saved_len: metadata.len,
@@ -112,10 +109,6 @@ impl Document {
 
     pub fn text(&self) -> &str {
         self.buffer.as_str()
-    }
-
-    pub fn language(&self) -> LanguageId {
-        self.language
     }
 
     pub fn line_ending(&self) -> LineEnding {
@@ -394,7 +387,6 @@ impl Document {
     /// Point the document at a new path and write it there.
     pub fn save_as(&mut self, vfs: &dyn Vfs, path: VfsPath) -> io::Result<()> {
         self.title = title_for(&path);
-        self.language = LanguageId::from_path(&path);
         self.path = Some(path);
         self.save(vfs)
     }

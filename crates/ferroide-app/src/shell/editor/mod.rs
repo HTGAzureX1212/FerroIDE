@@ -1,6 +1,7 @@
 //! Editor pane: tabs, text view, keyboard handling, and close confirmation.
 
 pub mod confirm;
+pub mod highlight;
 pub mod keys;
 pub mod tabs;
 pub mod text_view;
@@ -53,16 +54,8 @@ pub fn render(theme: &Theme, workspace: &Workspace, window: &Window) -> impl Int
 }
 
 fn body(theme: &Theme, workspace: &Workspace, window: &Window) -> impl IntoElement {
-    if let Some(document) = workspace.editor.active_document() {
-        text_view::text_view(
-            theme,
-            document,
-            window,
-            &workspace.editor_scroll,
-            &workspace.scroll_to_caret,
-            workspace.caret_visible.get(),
-        )
-        .into_any_element()
+    if workspace.editor.active_document().is_some() {
+        text_view::text_view(theme, workspace, window).into_any_element()
     } else if let Some(error) = &workspace.editor_error {
         centered_message(
             "Could not open file",

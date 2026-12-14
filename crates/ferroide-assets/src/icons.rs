@@ -23,6 +23,10 @@ pub enum JbIcon {
     Error,
     Project,
     Hide,
+    Search,
+    Run,
+    Problems,
+    Terminal,
 }
 
 impl JbIcon {
@@ -37,6 +41,10 @@ impl JbIcon {
             Self::Error => "ferroide/icons/error.svg",
             Self::Project => "ferroide/icons/project.svg",
             Self::Hide => "ferroide/icons/hide.svg",
+            Self::Search => "ferroide/icons/search.svg",
+            Self::Run => "ferroide/icons/run.svg",
+            Self::Problems => "ferroide/icons/problems.svg",
+            Self::Terminal => "ferroide/icons/terminal.svg",
         }
     }
 

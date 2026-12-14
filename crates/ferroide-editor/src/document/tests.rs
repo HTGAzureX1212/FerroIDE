@@ -27,7 +27,6 @@ fn loads_text_and_tracks_edits() {
 
     let mut document = Document::load(&vfs, path).expect("load document");
     assert_eq!(document.title(), "main.rs");
-    assert_eq!(document.language(), LanguageId::Rust);
     assert!(!document.is_dirty());
     assert_eq!(document.line_count(), 2);
 

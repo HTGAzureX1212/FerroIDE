@@ -6,6 +6,7 @@ pub mod editor;
 pub mod project_panel;
 pub mod status_bar;
 pub mod title_bar;
+pub mod tool_window;
 
 use gpui_kit::{
     Context, IntoElement, ParentElement, Render, Styled, Window,
@@ -49,35 +50,37 @@ impl Render for MainWindow {
                     .w_full()
                     .min_h_0()
                     .items_stretch()
-                    .child(activity_bar::render_left(theme))
+                    .child(activity_bar::render_left(theme, workspace))
                     .child(
+                        // The bottom dock spans between the activity bars,
+                        // sharing a vertical split with the work area.
                         div().flex_1().h_full().min_w_0().child(
-                            h_resizable("shell-main")
-                                .child(
-                                    resizable_panel()
-                                        .size(px(300.0))
-                                        .size_range(px(200.0)..px(520.0))
-                                        .flex_none()
-                                        .visible(workspace.sidebar_visible)
-                                        .child(project_panel::render(theme, workspace)),
-                                )
+                            v_resizable("shell-vertical")
                                 .child(
                                     resizable_panel().child(
-                                        v_resizable("shell-editor")
+                                        h_resizable("shell-main")
+                                            .child(
+                                                resizable_panel()
+                                                    .size(px(300.0))
+                                                    .size_range(px(200.0)..px(520.0))
+                                                    .flex_none()
+                                                    .visible(workspace.sidebar_visible)
+                                                    .child(tool_window::render(theme, workspace)),
+                                            )
                                             .child(
                                                 resizable_panel().child(editor::render(
                                                     theme, workspace, window,
                                                 )),
-                                            )
-                                            .child(
-                                                resizable_panel()
-                                                    .size(px(200.0))
-                                                    .size_range(px(100.0)..px(400.0))
-                                                    .flex_none()
-                                                    .visible(workspace.bottom_visible)
-                                                    .child(bottom_panel::render(theme, workspace)),
                                             ),
                                     ),
+                                )
+                                .child(
+                                    resizable_panel()
+                                        .size(px(200.0))
+                                        .size_range(px(80.0)..px(400.0))
+                                        .flex_none()
+                                        .visible(workspace.bottom_visible)
+                                        .child(bottom_panel::render(theme, workspace)),
                                 ),
                         ),
                     )

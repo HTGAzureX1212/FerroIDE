@@ -17,6 +17,7 @@ use std::{cell::Cell, sync::Arc, time::Duration};
 
 pub use editor::*;
 use ferroide_editor::{DocumentId, EditorState, Offset};
+use ferroide_language::LanguageRegistry;
 use ferroide_project::Project;
 use ferroide_vfs::{LocalVfs, Vfs};
 use gpui_kit::{App, FocusHandle, Global, ScrollHandle};
@@ -28,23 +29,32 @@ pub enum BottomTab {
     #[default]
     Problems,
     Terminal,
-    Output,
 }
 
 impl BottomTab {
-    pub const fn index(self) -> usize {
+    pub const fn title(self) -> &'static str {
         match self {
-            Self::Problems => 0,
-            Self::Terminal => 1,
-            Self::Output => 2,
+            Self::Problems => "Problems",
+            Self::Terminal => "Terminal",
         }
     }
+}
 
-    pub const fn from_index(index: usize) -> Self {
-        match index {
-            1 => Self::Terminal,
-            2 => Self::Output,
-            _ => Self::Problems,
+/// A tool window hosted in the sidebar.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ToolWindow {
+    #[default]
+    Project,
+    Search,
+    Run,
+}
+
+impl ToolWindow {
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Project => "Project",
+            Self::Search => "Search",
+            Self::Run => "Run",
         }
     }
 }
@@ -63,6 +73,10 @@ pub struct Workspace {
     pub project_loading: bool,
     pub project_error: Option<String>,
     pub editor: EditorState,
+    /// Languages known to this workspace. Plugins will register here.
+    pub languages: LanguageRegistry,
+    /// Tree-sitter state for the editor view.
+    pub highlighter: crate::shell::editor::highlight::HighlighterCache,
     /// Focus target for the editor text view.
     pub editor_focus: FocusHandle,
     pub editor_error: Option<String>,
@@ -73,6 +87,7 @@ pub struct Workspace {
     /// Current phase of the blinking caret.
     pub caret_visible: Cell<bool>,
     pub sidebar_visible: bool,
+    pub active_tool: ToolWindow,
     pub bottom_visible: bool,
     pub bottom_tab: BottomTab,
     /// Anchor of an in-progress mouse selection.
@@ -93,12 +108,15 @@ pub fn init(cx: &mut App) {
         project_loading: false,
         project_error: None,
         editor: EditorState::default(),
+        languages: LanguageRegistry::with_builtins(),
+        highlighter: crate::shell::editor::highlight::cache(),
         editor_focus,
         editor_error: None,
         editor_scroll: ScrollHandle::new(),
         scroll_to_caret: Cell::new(false),
         caret_visible: Cell::new(true),
         sidebar_visible: true,
+        active_tool: ToolWindow::Project,
         bottom_visible: false,
         bottom_tab: BottomTab::Problems,
         mouse_anchor: None,
@@ -141,12 +159,31 @@ pub fn toggle_sidebar(cx: &mut App) {
     cx.refresh_windows();
 }
 
-pub fn toggle_bottom_panel(cx: &mut App) {
-    cx.global_mut::<Workspace>().bottom_visible ^= true;
+/// Show a sidebar tool window, or hide the sidebar when it is already active.
+pub fn select_tool(cx: &mut App, tool: ToolWindow) {
+    let workspace = cx.global_mut::<Workspace>();
+    if workspace.sidebar_visible && workspace.active_tool == tool {
+        workspace.sidebar_visible = false;
+    } else {
+        workspace.active_tool = tool;
+        workspace.sidebar_visible = true;
+    }
     cx.refresh_windows();
 }
 
-pub fn select_bottom_tab(cx: &mut App, tab: BottomTab) {
-    cx.global_mut::<Workspace>().bottom_tab = tab;
+/// Show a bottom panel tab, or hide the panel when it is already active.
+pub fn select_bottom_tool(cx: &mut App, tab: BottomTab) {
+    let workspace = cx.global_mut::<Workspace>();
+    if workspace.bottom_visible && workspace.bottom_tab == tab {
+        workspace.bottom_visible = false;
+    } else {
+        workspace.bottom_tab = tab;
+        workspace.bottom_visible = true;
+    }
+    cx.refresh_windows();
+}
+
+pub fn toggle_bottom_panel(cx: &mut App) {
+    cx.global_mut::<Workspace>().bottom_visible ^= true;
     cx.refresh_windows();
 }
