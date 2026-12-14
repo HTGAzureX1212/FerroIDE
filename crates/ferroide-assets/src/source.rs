@@ -2,8 +2,9 @@
 
 use std::borrow::Cow;
 
-use ferroide_assets::IDEAssets;
 use gpui_kit::{AssetSource, Result, SharedString};
+
+use crate::IDEAssets;
 
 /// Prefix for FerroIDE-owned assets inside the shared asset namespace.
 const OWN_PREFIX: &str = "ferroide/";

@@ -3,13 +3,14 @@
 //! Owns startup: GPUI initialization, application directories, bundled fonts,
 //! menus, and the main window.
 
-use ferroide_ui::{components::window::TitleBar, popup::about::AboutPopup};
+use ferroide_ui::components::window::TitleBar;
 use gpui_kit::{
     App, AppContext, KeyBinding, Menu, MenuItem, WindowBounds, WindowKind, WindowOptions,
     application, init, open_window, px, size,
 };
 
 use crate::{
+    about::AboutPopup,
     actions::{
         AboutFerroIDE, CloseTab, OpenFolder, Redo, SaveDocument, ToggleBottomPanel, ToggleSidebar,
         Undo,
@@ -17,8 +18,8 @@ use crate::{
     shell::MainWindow,
 };
 
+mod about;
 mod actions;
-mod app_assets;
 mod fonts;
 pub mod paths;
 mod shell;
@@ -30,34 +31,36 @@ mod workspace;
 /// Initializes GPUI and the application-owned state, registers the bundled
 /// fonts and theme, then opens the main window.
 pub fn run() {
-    application().with_assets(app_assets::Assets).run(|cx| {
-        init(cx);
+    application()
+        .with_assets(ferroide_assets::source::Assets)
+        .run(|cx| {
+            init(cx);
 
-        paths::init(cx);
-        fonts::init(cx);
-        theme::init(cx);
-        workspace::init(cx);
+            paths::init(cx);
+            fonts::init(cx);
+            theme::init(cx);
+            workspace::init(cx);
 
-        init_menus(cx);
+            init_menus(cx);
 
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::centered(
-                None,
-                size(px(1440.0), px(900.0)),
-                cx,
-            )),
-            window_min_size: Some(size(px(900.0), px(600.0))),
-            ..TitleBar::window_options()
-        };
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::centered(
+                    None,
+                    size(px(1440.0), px(900.0)),
+                    cx,
+                )),
+                window_min_size: Some(size(px(900.0), px(600.0))),
+                ..TitleBar::window_options()
+            };
 
-        let open = open_window(options, cx, |_, cx| cx.new(|_| MainWindow));
-        cx.spawn(async move |_| {
-            if let Err(error) = open.await {
-                eprintln!("failed to create window: {error}");
-            }
+            let open = open_window(options, cx, |_, cx| cx.new(|_| MainWindow));
+            cx.spawn(async move |_| {
+                if let Err(error) = open.await {
+                    eprintln!("failed to create window: {error}");
+                }
+            })
+            .detach();
         })
-        .detach();
-    })
 }
 
 fn init_menus(cx: &mut App) {

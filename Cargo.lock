@@ -1631,6 +1631,7 @@ version = "2027.1.0"
 dependencies = [
  "dirs 7.0.0",
  "ferroide-assets",
+ "ferroide-build-info",
  "ferroide-editor",
  "ferroide-paths",
  "ferroide-project",
@@ -1678,7 +1679,6 @@ dependencies = [
 name = "ferroide-ui"
 version = "2027.1.0"
 dependencies = [
- "ferroide-build-info",
  "gpui-kit",
 ]
 

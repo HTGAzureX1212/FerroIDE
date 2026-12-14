@@ -7,5 +7,4 @@ authors = { workspace = true }
 license = { workspace = true }
 
 [dependencies]
-ferroide-build-info = { workspace = true }
 gpui-kit = { workspace = true }

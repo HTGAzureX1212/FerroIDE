@@ -4,4 +4,3 @@
 //! crate that depends on gpui-kit.
 
 pub mod components;
-pub mod popup;

@@ -2,8 +2,8 @@
 
 pub mod activity_bar;
 pub mod bottom_panel;
-pub mod editor_area;
-pub mod sidebar;
+pub mod editor;
+pub mod project_panel;
 pub mod status_bar;
 pub mod title_bar;
 
@@ -59,14 +59,16 @@ impl Render for MainWindow {
                                         .size_range(px(200.0)..px(520.0))
                                         .flex_none()
                                         .visible(workspace.sidebar_visible)
-                                        .child(sidebar::render(theme, workspace)),
+                                        .child(project_panel::render(theme, workspace)),
                                 )
                                 .child(
                                     resizable_panel().child(
                                         v_resizable("shell-editor")
-                                            .child(resizable_panel().child(editor_area::render(
-                                                theme, workspace, window,
-                                            )))
+                                            .child(
+                                                resizable_panel().child(editor::render(
+                                                    theme, workspace, window,
+                                                )),
+                                            )
                                             .child(
                                                 resizable_panel()
                                                     .size(px(200.0))

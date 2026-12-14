@@ -8,6 +8,7 @@ license = { workspace = true }
 
 [dependencies]
 ferroide-assets = { workspace = true }
+ferroide-build-info = { workspace = true }
 ferroide-editor = { workspace = true }
 ferroide-paths = { workspace = true }
 ferroide-project = { workspace = true }

@@ -2,6 +2,7 @@
 
 use std::env::consts::{ARCH, OS};
 
+use ferroide_ui::components::{typography::LabelExt, window::TitleBar};
 use gpui_kit::{
     ClipboardItem, Context, FontWeight, IntoElement, ParentElement, Render, Styled, Window,
     component::{
@@ -13,8 +14,6 @@ use gpui_kit::{
     },
     div, px,
 };
-
-use crate::components::{typography::LabelExt, window::TitleBar};
 
 const VERSION: &str = ferroide_build_info::VERSION;
 const BUILD_NUMBER: &str = ferroide_build_info::BUILD_NUMBER;
