@@ -1,6 +1,7 @@
 //! Editor pane: tabs, text view, keyboard handling, and close confirmation.
 
 pub mod confirm;
+pub mod find_bar;
 pub mod highlight;
 pub mod keys;
 pub mod tabs;
@@ -45,6 +46,9 @@ pub fn render(theme: &Theme, workspace: &Workspace, window: &Window) -> impl Int
                     editor_background,
                     workspace.hovered_tab,
                 ))
+            })
+            .when(workspace.find.open, |this| {
+                this.child(find_bar::render(theme, workspace))
             })
             .child(body(theme, workspace, window))
             .when(workspace.pending_close.is_some(), |this| {

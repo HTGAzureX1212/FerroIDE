@@ -4,14 +4,15 @@ use ferroide_assets::{file_type::file_icon, icons::JbIcon};
 use ferroide_editor::Document;
 use ferroide_ui::components::typography::LabelExt;
 use gpui_kit::{
-    AnyElement, Hsla, IntoElement, ParentElement, Styled,
+    AnyElement, ElementId, Hsla, Img, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled,
     component::{Theme, h_flex, label::Label, status_bar::StatusBar},
     div,
     prelude::FluentBuilder,
     px,
 };
 
-use crate::workspace::Workspace;
+use crate::workspace::{self, Workspace};
 
 /// Render the status bar.
 pub fn render(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
@@ -41,6 +42,8 @@ pub fn render(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
 
 /// Project-relative path to the active file, e.g.
 /// `FerroIDE > crates > ferroide-app > src > about.rs`.
+///
+/// Every segment opens a dropdown of its siblings.
 fn breadcrumbs(
     theme: &Theme,
     workspace: &Workspace,
@@ -57,9 +60,19 @@ fn breadcrumbs(
 
     match (workspace.project.as_ref(), relative, document) {
         (Some(project), Some(relative), _) => {
-            items.push(icon_crumb(JbIcon::Project.img(), 14.0).into_any_element());
-            items
-                .push(text_crumb(project.name(), theme.muted_foreground, false).into_any_element());
+            let root = project.root().clone();
+            items.push(
+                segment(
+                    0,
+                    root.clone(),
+                    true,
+                    project.name(),
+                    false,
+                    Some(JbIcon::Project.img()),
+                    theme,
+                )
+                .into_any_element(),
+            );
 
             let components: Vec<_> = relative
                 .components()
@@ -69,23 +82,45 @@ fn breadcrumbs(
                 })
                 .collect();
             let last = components.len().saturating_sub(1);
+            let mut accumulated = root;
 
             for (index, name) in components.iter().enumerate() {
-                items.push(separator().into_any_element());
-                if index == last {
-                    items.push(
-                        icon_crumb(file_icon(relative.extension()).img(), 14.0).into_any_element(),
-                    );
-                    items.push(text_crumb(name, theme.foreground, true).into_any_element());
+                accumulated = accumulated.join(name.as_str()).expect("child path");
+                let is_dir = index != last;
+                let icon = if is_dir {
+                    None
                 } else {
-                    items.push(text_crumb(name, theme.muted_foreground, false).into_any_element());
-                }
+                    Some(file_icon(relative.extension()).img())
+                };
+
+                items.push(separator().into_any_element());
+                items.push(
+                    segment(
+                        index + 1,
+                        accumulated.clone(),
+                        is_dir,
+                        name,
+                        !is_dir,
+                        icon,
+                        theme,
+                    )
+                    .into_any_element(),
+                );
             }
         }
         (Some(project), None, _) => {
-            items.push(icon_crumb(JbIcon::Project.img(), 14.0).into_any_element());
-            items
-                .push(text_crumb(project.name(), theme.muted_foreground, false).into_any_element());
+            items.push(
+                segment(
+                    0,
+                    project.root().clone(),
+                    true,
+                    project.name(),
+                    false,
+                    Some(JbIcon::Project.img()),
+                    theme,
+                )
+                .into_any_element(),
+            );
         }
         (None, _, Some(document)) => {
             let extension = document.path().and_then(|path| path.extension());
@@ -102,8 +137,45 @@ fn breadcrumbs(
         .min_w_0()
         .overflow_hidden()
         .items_center()
-        .gap(px(4.0))
+        .gap(px(2.0))
         .children(items)
+}
+
+/// One clickable breadcrumb segment.
+fn segment(
+    index: usize,
+    path: ferroide_vfs::VfsPath,
+    is_dir: bool,
+    name: &str,
+    strong: bool,
+    icon: Option<Img>,
+    theme: &Theme,
+) -> impl IntoElement {
+    let menu_root = if is_dir {
+        path.clone()
+    } else {
+        path.parent().unwrap_or_else(|| path.clone())
+    };
+
+    h_flex()
+        .id(ElementId::named_usize("breadcrumb", index))
+        .min_w_0()
+        .gap(px(4.0))
+        .items_center()
+        .px(px(3.0))
+        .rounded(px(3.0))
+        .hover(|this| this.bg(theme.list_hover))
+        .on_click(move |_, _, cx| workspace::open_breadcrumb_menu(cx, menu_root.clone()))
+        .children(icon.map(|icon| icon_crumb(icon, 14.0)))
+        .child(text_crumb(
+            name,
+            if strong {
+                theme.foreground
+            } else {
+                theme.muted_foreground
+            },
+            strong,
+        ))
 }
 
 fn icon_crumb(icon: gpui_kit::Img, size: f32) -> impl IntoElement {

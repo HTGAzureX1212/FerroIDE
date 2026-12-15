@@ -294,3 +294,45 @@ fn detects_external_changes() {
             .expect("check external changes")
     );
 }
+
+#[test]
+fn finds_non_overlapping_matches() {
+    let (vfs, root) = fixture("find");
+    let path = write(&vfs, &root, "a.txt", b"aaa aa aaaa");
+    let document = Document::load(&vfs, path).expect("load document");
+
+    assert_eq!(document.find_all("aa", true), vec![0..2, 4..6, 7..9, 9..11]);
+    assert_eq!(
+        document.find_all("Aa", true),
+        Vec::<std::ops::Range<usize>>::new()
+    );
+    assert_eq!(
+        document.find_all("Aa", false),
+        vec![0..2, 4..6, 7..9, 9..11]
+    );
+    assert!(document.find_all("", true).is_empty());
+    assert!(document.find_all("zzz", true).is_empty());
+}
+
+#[test]
+fn find_and_replace_range_edit_the_document() {
+    let (vfs, root) = fixture("find-replace");
+    let path = write(&vfs, &root, "a.txt", b"one two one");
+    let mut document = Document::load(&vfs, path).expect("load document");
+
+    let matches = document.find_all("one", true);
+    assert_eq!(matches.len(), 2);
+
+    // Replace from the end so earlier ranges stay valid.
+    for range in matches.into_iter().rev() {
+        document.replace_range(Offset::new(range.start)..Offset::new(range.end), "1");
+    }
+    assert_eq!(document.text(), "1 two 1");
+
+    // Replacements were applied back-to-front, so undo unwinds them
+    // front-to-back.
+    document.undo();
+    assert_eq!(document.text(), "one two 1");
+    document.undo();
+    assert_eq!(document.text(), "one two one");
+}

@@ -15,9 +15,24 @@ pub fn handle_key(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
         return;
     }
 
+    // While the find bar is open it owns the keyboard.
+    if cx.global::<Workspace>().find.open && handle_find_key(event, cx) {
+        return;
+    }
+
+    if modifiers.platform && keystroke.key == "f" {
+        workspace::open(cx, false);
+        return;
+    }
+    if modifiers.platform && keystroke.key == "r" {
+        workspace::open(cx, true);
+        return;
+    }
+
     // Clipboard work happens after the document borrow ends.
     let mut copy_text: Option<String> = None;
     let mut paste = false;
+    let mut edited = false;
 
     let handled = {
         let workspace = cx.global_mut::<Workspace>();
@@ -76,18 +91,22 @@ pub fn handle_key(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
             }
             "backspace" => {
                 document.backspace();
+                edited = true;
                 true
             }
             "delete" => {
                 document.delete_forward();
+                edited = true;
                 true
             }
             "enter" => {
                 document.insert_text("\n");
+                edited = true;
                 true
             }
             "tab" => {
                 document.insert_text("    ");
+                edited = true;
                 true
             }
             "escape" => {
@@ -107,6 +126,7 @@ pub fn handle_key(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
                 if !text.is_empty() {
                     copy_text = Some(text);
                     document.insert_text("");
+                    edited = true;
                 }
                 true
             }
@@ -119,6 +139,7 @@ pub fn handle_key(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
                     false
                 } else if let Some(text) = keystroke.key_char.as_deref() {
                     document.insert_text(text);
+                    edited = true;
                     true
                 } else {
                     false
@@ -138,6 +159,11 @@ pub fn handle_key(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
         && let Some(document) = cx.global_mut::<Workspace>().editor.active_document_mut()
     {
         document.insert_text(&text);
+        edited = true;
+    }
+
+    if edited {
+        workspace::refresh_after_edit(cx);
     }
 
     if handled {
@@ -146,4 +172,46 @@ pub fn handle_key(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
         workspace.caret_visible.set(true);
         cx.refresh_windows();
     }
+}
+
+/// Keyboard handling for the find bar. Returns whether the key was consumed.
+fn handle_find_key(event: &KeyDownEvent, cx: &mut App) -> bool {
+    let keystroke = &event.keystroke;
+    let modifiers = keystroke.modifiers;
+
+    match keystroke.key.as_str() {
+        "escape" => workspace::close(cx),
+        "enter" => {
+            if modifiers.shift {
+                workspace::previous(cx);
+            } else {
+                workspace::next(cx);
+            }
+        }
+        "up" => workspace::previous(cx),
+        "down" => workspace::next(cx),
+        // The fields have no caret yet; consume these so they do not move
+        // the editor cursor behind the bar.
+        "left" | "right" | "home" | "end" => {}
+        "tab" => workspace::switch_field(cx),
+        "backspace" => workspace::backspace(cx),
+        "f" if modifiers.platform => {}
+        "r" if modifiers.platform => workspace::toggle_replace(cx),
+        "g" if modifiers.platform => workspace::next(cx),
+        "v" if modifiers.platform => {
+            if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                workspace::type_text(cx, &text);
+            }
+        }
+        "a" if modifiers.platform => {}
+        _ if !modifiers.platform && !modifiers.control => {
+            let Some(text) = keystroke.key_char.as_deref() else {
+                return false;
+            };
+            workspace::type_text(cx, text);
+        }
+        _ => return false,
+    }
+
+    true
 }

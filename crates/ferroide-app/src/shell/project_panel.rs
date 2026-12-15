@@ -1,7 +1,5 @@
 //! Project tool window and file tree.
 
-use std::path::Path;
-
 use ferroide_assets::{file_type::file_icon, icons::JbIcon};
 use ferroide_project::{Project, VisibleEntry};
 use gpui_kit::{
@@ -257,20 +255,7 @@ fn tree_row(
                     } else {
                         theme.muted_foreground
                     })
-                    .child(display_path(node.path.as_path())),
+                    .child(super::display_path(node.path.as_path())),
             )
         })
-}
-
-fn display_path(path: &Path) -> String {
-    if let Some(home) = dirs::home_dir()
-        && let Ok(relative) = path.strip_prefix(&home)
-    {
-        if relative.as_os_str().is_empty() {
-            return "~".to_string();
-        }
-        return format!("~/{}", relative.display());
-    }
-
-    path.display().to_string()
 }

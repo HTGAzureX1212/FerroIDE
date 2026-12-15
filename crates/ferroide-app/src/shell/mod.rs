@@ -2,7 +2,9 @@
 
 pub mod activity_bar;
 pub mod bottom_panel;
+pub mod breadcrumb_menu;
 pub mod editor;
+pub mod project_menu;
 pub mod project_panel;
 pub mod status_bar;
 pub mod title_bar;
@@ -12,7 +14,9 @@ use gpui_kit::{
     Context, IntoElement, ParentElement, Render, Styled, Window,
     base::{h_resizable, v_resizable},
     component::{ActiveTheme, h_flex, resizable_panel, v_flex},
-    div, px,
+    div,
+    prelude::FluentBuilder,
+    px,
 };
 
 use crate::workspace::Workspace;
@@ -40,10 +44,11 @@ impl Render for MainWindow {
         let workspace = cx.global::<Workspace>();
 
         v_flex()
+            .relative()
             .size_full()
             .bg(theme.tokens.title_bar)
             .text_color(theme.foreground)
-            .child(title_bar::render(theme))
+            .child(title_bar::render(theme, workspace))
             .child(
                 h_flex()
                     .flex_1()
@@ -87,5 +92,25 @@ impl Render for MainWindow {
                     .child(activity_bar::render_right(theme)),
             )
             .child(status_bar::render(theme, workspace))
+            .when(workspace.project_menu_open, |this| {
+                this.child(project_menu::render(theme, workspace))
+            })
+            .when(workspace.breadcrumb_menu.is_some(), |this| {
+                this.child(breadcrumb_menu::render(theme, workspace))
+            })
     }
+}
+
+/// Shorten a path for display, using `~` for the home directory.
+pub fn display_path(path: &std::path::Path) -> String {
+    if let Some(home) = dirs::home_dir()
+        && let Ok(relative) = path.strip_prefix(&home)
+    {
+        if relative.as_os_str().is_empty() {
+            return "~".to_string();
+        }
+        return format!("~/{}", relative.display());
+    }
+
+    path.display().to_string()
 }

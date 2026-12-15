@@ -10,15 +10,27 @@ use gpui_kit::{
 
 use super::{FONT_SIZE, LINE_HEIGHT, selection::SelectionSegment};
 
+/// Everything painted around one line's text.
+pub struct LineDecorations {
+    pub caret_x: Option<Pixels>,
+    pub segment: Option<SelectionSegment>,
+    pub runs: Vec<TextRun>,
+    pub find_spans: Vec<(f32, f32, bool)>,
+}
+
 pub fn line_row(
     theme: &Theme,
     line_text: &str,
     mono: &SharedString,
     gutter_width: f32,
-    caret_x: Option<Pixels>,
-    segment: Option<SelectionSegment>,
-    runs: Vec<TextRun>,
+    decorations: LineDecorations,
 ) -> impl IntoElement {
+    let LineDecorations {
+        caret_x,
+        segment,
+        runs,
+        find_spans,
+    } = decorations;
     h_flex()
         .relative()
         .h(px(LINE_HEIGHT))
@@ -43,6 +55,20 @@ pub fn line_row(
                 .flex_shrink_0()
                 .h(px(LINE_HEIGHT))
                 .whitespace_nowrap()
+                .children(find_spans.into_iter().map(|(start, end, current)| {
+                    div()
+                        .absolute()
+                        .left(px(start))
+                        .top(px(2.0))
+                        .w(px((end - start).max(2.0)))
+                        .h(px(16.0))
+                        .rounded(px(2.0))
+                        .bg(if current {
+                            theme.warning.opacity(0.45)
+                        } else {
+                            theme.warning.opacity(0.22)
+                        })
+                }))
                 .font_family(mono.clone())
                 .text_size(px(FONT_SIZE))
                 .line_height(px(LINE_HEIGHT))

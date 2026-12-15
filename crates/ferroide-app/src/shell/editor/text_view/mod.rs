@@ -12,6 +12,7 @@ pub mod shaping;
 
 use std::{cell::Cell, ops::Range, rc::Rc};
 
+use ferroide_editor::Document;
 use gpui_kit::{
     AnyElement, Font, HighlightStyle, Hsla, InteractiveElement, IntoElement, MouseButton,
     ParentElement, Pixels, Point, SharedString, StatefulInteractiveElement, Styled, TextRun,
@@ -29,7 +30,7 @@ use self::{
     shaping::{hit_test, measure_prefix},
 };
 use super::highlight::HighlighterState;
-use crate::workspace::{self, Workspace};
+use crate::workspace::{self, FindState, Workspace};
 
 pub const LINE_HEIGHT: f32 = 20.0;
 pub const FONT_SIZE: f32 = 13.0;
@@ -185,14 +186,25 @@ pub fn text_view(theme: &Theme, workspace: &Workspace, window: &Window) -> AnyEl
                                 selection_segment(document, line, window, &mono, theme, &frame);
                             let line_range = document.line_range(line);
                             let runs = line_runs(line_range.clone(), &styles, &mono, theme);
+                            let find_spans = find_spans(
+                                document,
+                                &workspace.find,
+                                line_range.clone(),
+                                window,
+                                &mono,
+                                theme,
+                            );
                             line_row(
                                 theme,
                                 &text[line_range],
                                 &mono,
                                 gutter,
-                                caret_x,
-                                segment,
-                                runs,
+                                row::LineDecorations {
+                                    caret_x,
+                                    segment,
+                                    runs,
+                                    find_spans,
+                                },
                             )
                         }))
                         .when(bottom_spacer > 0, |this| {
@@ -213,6 +225,48 @@ pub fn text_view(theme: &Theme, workspace: &Workspace, window: &Window) -> AnyEl
                 ),
         )
         .into_any_element()
+}
+
+/// Find-match bands for one line, in text coordinates.
+fn find_spans(
+    document: &Document,
+    find: &FindState,
+    line: Range<usize>,
+    window: &Window,
+    mono: &SharedString,
+    theme: &Theme,
+) -> Vec<(f32, f32, bool)> {
+    if find.matches.is_empty() {
+        return Vec::new();
+    }
+
+    let text = document.text();
+    let first = find
+        .matches
+        .partition_point(|range| range.end <= line.start);
+    let mut spans = Vec::new();
+
+    for (index, range) in find.matches.iter().enumerate().skip(first) {
+        if range.start >= line.end {
+            break;
+        }
+        let start = range.start.max(line.start);
+        let end = range.end.min(line.end);
+        if start >= end {
+            continue;
+        }
+
+        let x0 = f32::from(measure_prefix(
+            window,
+            &text[line.start..start],
+            mono,
+            theme,
+        ));
+        let x1 = f32::from(measure_prefix(window, &text[line.start..end], mono, theme));
+        spans.push((x0, x1, find.current == Some(index)));
+    }
+
+    spans
 }
 
 /// Build styled text runs for one line from document-wide highlight spans.

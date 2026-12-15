@@ -286,6 +286,37 @@ impl Document {
         self.clamp_selection();
     }
 
+    /// All non-overlapping matches of `query`, in document order.
+    ///
+    /// Matching is case-insensitive unless `case_sensitive` is set. Case
+    /// folding is ASCII-only, which covers code identifiers and keywords
+    /// without risking byte offsets from Unicode case mappings.
+    pub fn find_all(&self, query: &str, case_sensitive: bool) -> Vec<Range<usize>> {
+        if query.is_empty() {
+            return Vec::new();
+        }
+
+        let text = self.text();
+        let mut matches = Vec::new();
+        let mut at = 0;
+
+        while at < text.len() {
+            if let Some(end) = match_at(text, at, query, case_sensitive) {
+                matches.push(at..end);
+                at = end;
+            } else {
+                at = next_boundary(text, at);
+            }
+        }
+
+        matches
+    }
+
+    /// Replace a byte range, recorded in undo history.
+    pub fn replace_range(&mut self, range: Range<Offset>, text: &str) {
+        self.replace(range.start.get()..range.end.get(), text);
+    }
+
     /// Replace the selection (or insert at the caret) with `text`.
     pub fn insert_text(&mut self, text: &str) {
         let range = self.selection.range();
@@ -488,6 +519,26 @@ impl Document {
         let head = clamp_char_boundary(text, self.selection.head.get().min(len));
         self.selection = Selection::new(Offset::new(anchor), Offset::new(head));
     }
+}
+
+/// Match `query` at `at`, returning the end offset.
+fn match_at(text: &str, at: usize, query: &str, case_sensitive: bool) -> Option<usize> {
+    let mut rest = &text[at..];
+
+    for needle in query.chars() {
+        let haystack = rest.chars().next()?;
+        let matches = if case_sensitive {
+            haystack == needle
+        } else {
+            haystack.eq_ignore_ascii_case(&needle)
+        };
+        if !matches {
+            return None;
+        }
+        rest = &rest[haystack.len_utf8()..];
+    }
+
+    Some(text.len() - rest.len())
 }
 
 fn title_for(path: &VfsPath) -> String {

@@ -106,6 +106,7 @@ pub fn close_tab(cx: &mut App, id: DocumentId) {
         cx.global_mut::<Workspace>().editor.close(id);
     }
     cx.refresh_windows();
+    crate::workspace::find::refresh_after_edit(cx);
 }
 
 /// Select text with the mouse. `anchor` is kept while dragging.

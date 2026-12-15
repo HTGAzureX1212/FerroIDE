@@ -32,6 +32,7 @@ ferroide-vfs = { path = "crates/ferroide-vfs" }
 
 dirs = "7.0.0"
 gpui-kit = { version = "0.13.0", features = ["gpui-fast"] }
+regex = "1"
 rust-embed = { version = "8.14.0", features = ["debug-embed"] }
 
 [patch.crates-io]

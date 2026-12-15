@@ -10,6 +10,7 @@
 //! - [`save`]: saving documents and the unsaved-changes confirmation flow.
 
 pub mod editor;
+pub mod find;
 pub mod project;
 pub mod save;
 
@@ -20,6 +21,7 @@ use ferroide_editor::{DocumentId, EditorState, Offset};
 use ferroide_language::LanguageRegistry;
 use ferroide_project::Project;
 use ferroide_vfs::{LocalVfs, Vfs};
+pub use find::*;
 use gpui_kit::{App, FocusHandle, Global, ScrollHandle};
 pub use project::*;
 pub use save::*;
@@ -96,6 +98,14 @@ pub struct Workspace {
     pub hovered_tab: Option<DocumentId>,
     pub pending_close: Option<PendingClose>,
     pub close_guard_installed: bool,
+    /// Whether the project dropdown in the title bar is open.
+    pub project_menu_open: bool,
+    /// Recently opened project roots, most recent first.
+    pub recent_projects: Vec<std::path::PathBuf>,
+    /// Find/replace bar state.
+    pub find: FindState,
+    /// Directory whose children the breadcrumb dropdown shows.
+    pub breadcrumb_menu: Option<ferroide_vfs::VfsPath>,
 }
 
 impl Global for Workspace {}
@@ -123,7 +133,12 @@ pub fn init(cx: &mut App) {
         hovered_tab: None,
         pending_close: None,
         close_guard_installed: false,
+        project_menu_open: false,
+        recent_projects: Vec::new(),
+        find: FindState::default(),
+        breadcrumb_menu: None,
     });
+    cx.global_mut::<Workspace>().recent_projects = project::load_recent_projects(cx);
 
     start_caret_blink(cx);
 }
