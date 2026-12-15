@@ -2,10 +2,11 @@
 
 use ferroide_assets::{file_type::file_icon, icons::JbIcon};
 use ferroide_project::{Project, VisibleEntry};
+use ferroide_ui::components::{centered_state, icon_button};
 use gpui_kit::{
-    AnyElement, App, AppContext, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled,
-    component::{Theme, h_flex, tooltip::Tooltip, v_flex},
+    AnyElement, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled,
+    component::{Theme, h_flex, v_flex},
     div,
     prelude::FluentBuilder,
     px,
@@ -54,43 +55,22 @@ fn header(theme: &Theme) -> impl IntoElement {
                 .child(JbIcon::ChevronDown.img().w(px(12.0)).h(px(12.0))),
         )
         .child(div().flex_1())
-        .child(header_button(
+        .child(icon_button(
             "project-collapse-all",
             JbIcon::CollapseAll,
-            "Collapse All",
+            22.0,
             theme,
+            Some("Collapse All"),
             Some(workspace::collapse_project),
         ))
-        .child(header_button(
+        .child(icon_button(
             "project-hide",
             JbIcon::Hide,
-            "Hide Tool Window",
+            22.0,
             theme,
+            Some("Hide Tool Window"),
             Some(workspace::toggle_sidebar),
         ))
-}
-
-fn header_button(
-    id: &'static str,
-    icon: JbIcon,
-    tooltip: &'static str,
-    theme: &Theme,
-    action: Option<fn(&mut App)>,
-) -> impl IntoElement {
-    div()
-        .id(id)
-        .size(px(22.0))
-        .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(4.0))
-        .hover(|this| this.bg(theme.list_hover))
-        .tooltip(move |_, cx| cx.new(|_| Tooltip::new(tooltip)).into())
-        .when_some(action, |this, action| {
-            this.on_click(move |_, _, cx| action(cx))
-        })
-        .child(icon.img().w(px(14.0)).h(px(14.0)))
 }
 
 fn body(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
@@ -132,9 +112,9 @@ fn body(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
             )
             .into_any_element()
     } else if workspace.project_loading {
-        state(JbIcon::Project, "Opening folder…", None, theme).into_any_element()
+        centered_state(JbIcon::Project, "Opening folder…", None, theme).into_any_element()
     } else if let Some(error) = &workspace.project_error {
-        state(
+        centered_state(
             JbIcon::Error,
             "Could not open folder",
             Some(error.as_str()),
@@ -142,7 +122,7 @@ fn body(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
         )
         .into_any_element()
     } else {
-        state(
+        centered_state(
             JbIcon::Project,
             "No folder opened",
             Some("Open a folder with ⌘O"),
@@ -150,33 +130,6 @@ fn body(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
         )
         .into_any_element()
     }
-}
-
-fn state(icon: JbIcon, title: &str, detail: Option<&str>, theme: &Theme) -> impl IntoElement {
-    v_flex()
-        .size_full()
-        .items_center()
-        .justify_center()
-        .gap(px(7.0))
-        .p(px(18.0))
-        .child(icon.img().w(px(26.0)).h(px(26.0)))
-        .child(
-            div()
-                .text_size(px(12.5))
-                .line_height(px(17.0))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(theme.sidebar_foreground)
-                .child(title.to_string()),
-        )
-        .children(detail.map(|detail| {
-            div()
-                .max_w(px(220.0))
-                .text_center()
-                .text_size(px(11.5))
-                .line_height(px(16.0))
-                .text_color(theme.muted_foreground)
-                .child(detail.to_string())
-        }))
 }
 
 fn tree_row(

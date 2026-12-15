@@ -5,8 +5,8 @@
 
 use ferroide_ui::components::window::TitleBar;
 use gpui_kit::{
-    App, AppContext, KeyBinding, Menu, MenuItem, WindowBounds, WindowKind, WindowOptions,
-    application, init, open_window, px, size,
+    App, AppContext, KeyBinding, Menu, MenuItem, TitlebarOptions, WindowBounds, WindowKind,
+    WindowOptions, application, init, open_window, point, px, size,
 };
 
 use crate::{
@@ -15,7 +15,8 @@ use crate::{
         AboutFerroIDE, CloseTab, OpenFolder, Redo, SaveDocument, ToggleBottomPanel, ToggleSidebar,
         Undo,
     },
-    shell::MainWindow,
+    shell::{MainWindow, welcome::WelcomeWindow},
+    workspace::Workspace,
 };
 
 mod about;
@@ -42,25 +43,55 @@ pub fn run() {
             workspace::init(cx);
 
             init_menus(cx);
-
-            let options = WindowOptions {
-                window_bounds: Some(WindowBounds::centered(
-                    None,
-                    size(px(1440.0), px(900.0)),
-                    cx,
-                )),
-                window_min_size: Some(size(px(900.0), px(600.0))),
-                ..TitleBar::window_options()
-            };
-
-            let open = open_window(options, cx, |_, cx| cx.new(|_| MainWindow));
-            cx.spawn(async move |_| {
-                if let Err(error) = open.await {
-                    eprintln!("failed to create window: {error}");
-                }
-            })
-            .detach();
+            open_welcome_window(cx);
         })
+}
+
+/// The compact, non-resizable window shown until a project is opened.
+fn open_welcome_window(cx: &mut App) {
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::centered(None, size(px(980.0), px(680.0)), cx)),
+        is_resizable: false,
+        titlebar: Some(TitlebarOptions {
+            title: None,
+            appears_transparent: true,
+            // Center the traffic lights in the 32px welcome title bar.
+            traffic_light_position: Some(point(px(15.0), px(8.0))),
+        }),
+        app_owns_titlebar_drag: true,
+        ..Default::default()
+    };
+
+    let open = open_window(options, cx, |_, cx| cx.new(|_| WelcomeWindow));
+    cx.spawn(async move |cx| match open.await {
+        Ok((handle, _)) => {
+            cx.update(|cx| cx.global_mut::<Workspace>().welcome_window = Some(handle));
+        }
+        Err(error) => eprintln!("failed to create welcome window: {error}"),
+    })
+    .detach();
+}
+
+/// The full shell window, opened once a project exists.
+pub(crate) fn open_main_window(cx: &mut App) {
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::centered(
+            None,
+            size(px(1440.0), px(900.0)),
+            cx,
+        )),
+        window_min_size: Some(size(px(900.0), px(600.0))),
+        ..TitleBar::window_options()
+    };
+
+    let open = open_window(options, cx, |_, cx| cx.new(|_| MainWindow));
+    cx.spawn(async move |cx| match open.await {
+        Ok((handle, _)) => {
+            cx.update(|cx| cx.global_mut::<Workspace>().main_window = Some(handle));
+        }
+        Err(error) => eprintln!("failed to create main window: {error}"),
+    })
+    .detach();
 }
 
 fn init_menus(cx: &mut App) {

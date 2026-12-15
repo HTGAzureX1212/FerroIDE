@@ -144,6 +144,16 @@ fn complete_project_open(cx: &mut App, project: Project) {
     if let Some(root) = root {
         remember_recent_project(cx, root.as_path());
     }
+
+    // Leave the welcome window for the full shell.
+    let welcome = cx.global_mut::<Workspace>().welcome_window.take();
+    if welcome.is_some() {
+        crate::open_main_window(cx);
+    }
+    if let Some(handle) = welcome {
+        cx.update_window(handle, |_, window, _| window.remove_window())
+            .ok();
+    }
 }
 
 fn fail_project_open(cx: &mut App, error: impl Into<String>) {

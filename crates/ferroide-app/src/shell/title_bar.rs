@@ -4,10 +4,11 @@
 //! The empty center is the window drag region.
 
 use ferroide_assets::icons::JbIcon;
+use ferroide_ui::components::icon_button;
 use gpui_kit::{
-    AppContext, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement,
+    FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement,
     StatefulInteractiveElement, Styled,
-    component::{Theme, h_flex, tooltip::Tooltip},
+    component::{Theme, h_flex},
     div,
     prelude::FluentBuilder,
     px,
@@ -82,26 +83,9 @@ pub fn render(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
         .child(icon_button(
             "titlebar-settings",
             JbIcon::Settings,
-            "Settings",
+            26.0,
             theme,
+            Some("Settings"),
+            None,
         ))
-}
-
-fn icon_button(
-    id: &'static str,
-    icon: JbIcon,
-    tooltip: &'static str,
-    theme: &Theme,
-) -> impl IntoElement {
-    div()
-        .id(id)
-        .size(px(26.0))
-        .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(5.0))
-        .hover(|this| this.bg(theme.list_hover))
-        .tooltip(move |_, cx| cx.new(|_| Tooltip::new(tooltip)).into())
-        .child(icon.img().w(px(16.0)).h(px(16.0)))
 }

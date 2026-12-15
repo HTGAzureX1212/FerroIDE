@@ -77,24 +77,44 @@ fn query_row(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
                 )),
         )
         .child(result_count(theme, find))
-        .child(icon_action(
+        .child(ferroide_ui::components::icon_button::icon_button(
             "find-previous",
             JbIcon::ChevronUp,
+            22.0,
             theme,
+            None,
             Some(workspace::previous),
         ))
-        .child(icon_action(
+        .child(ferroide_ui::components::icon_button::icon_button(
             "find-next",
             JbIcon::ChevronDown,
+            22.0,
             theme,
+            None,
             Some(workspace::next),
         ))
-        .child(icon_action("find-filter", JbIcon::Filter, theme, None))
-        .child(icon_action("find-more", JbIcon::More, theme, None))
-        .child(icon_action(
+        .child(ferroide_ui::components::icon_button::icon_button(
+            "find-filter",
+            JbIcon::Filter,
+            22.0,
+            theme,
+            None,
+            None,
+        ))
+        .child(ferroide_ui::components::icon_button::icon_button(
+            "find-more",
+            JbIcon::More,
+            22.0,
+            theme,
+            None,
+            None,
+        ))
+        .child(ferroide_ui::components::icon_button::icon_button(
             "find-close",
             JbIcon::Close,
+            22.0,
             theme,
+            None,
             Some(workspace::close),
         ))
 }
@@ -211,30 +231,6 @@ fn result_count(theme: &Theme, find: &FindState) -> impl IntoElement {
         .line_height(px(14.0))
         .text_color(theme.muted_foreground)
         .child(label)
-}
-
-fn icon_action(
-    id: &'static str,
-    icon: JbIcon,
-    theme: &Theme,
-    action: Option<fn(&mut App)>,
-) -> impl IntoElement {
-    div()
-        .id(id)
-        .size(px(22.0))
-        .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(4.0))
-        .when(action.is_some(), |this| {
-            this.hover(|this| this.bg(theme.list_hover))
-        })
-        .when(action.is_none(), |this| this.opacity(0.45))
-        .when_some(action, |this, action| {
-            this.on_click(move |_, _, cx| action(cx))
-        })
-        .child(icon.img().w(px(12.0)).h(px(12.0)))
 }
 
 fn option_text(

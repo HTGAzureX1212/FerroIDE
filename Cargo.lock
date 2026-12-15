@@ -1686,6 +1686,7 @@ dependencies = [
 name = "ferroide-ui"
 version = "2027.1.0"
 dependencies = [
+ "ferroide-assets",
  "gpui-kit",
 ]
 

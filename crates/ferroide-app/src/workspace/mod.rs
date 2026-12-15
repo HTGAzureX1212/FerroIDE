@@ -22,7 +22,7 @@ use ferroide_language::LanguageRegistry;
 use ferroide_project::Project;
 use ferroide_vfs::{LocalVfs, Vfs};
 pub use find::*;
-use gpui_kit::{App, FocusHandle, Global, ScrollHandle};
+use gpui_kit::{AnyWindowHandle, App, FocusHandle, Global, ScrollHandle};
 pub use project::*;
 pub use save::*;
 
@@ -108,6 +108,10 @@ pub struct Workspace {
     pub breadcrumb_menu: Option<ferroide_vfs::VfsPath>,
     /// Scroll position of the project tree.
     pub project_scroll: ScrollHandle,
+    /// The small welcome window, until a project is opened.
+    pub welcome_window: Option<AnyWindowHandle>,
+    /// The main shell window, once opened.
+    pub main_window: Option<AnyWindowHandle>,
 }
 
 impl Global for Workspace {}
@@ -140,6 +144,8 @@ pub fn init(cx: &mut App) {
         find: FindState::default(),
         breadcrumb_menu: None,
         project_scroll: ScrollHandle::new(),
+        welcome_window: None,
+        main_window: None,
     });
     cx.global_mut::<Workspace>().recent_projects = project::load_recent_projects(cx);
 
