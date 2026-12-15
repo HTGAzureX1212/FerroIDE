@@ -224,6 +224,21 @@ pub fn text_view(theme: &Theme, workspace: &Workspace, window: &Window) -> AnyEl
                         )),
                 ),
         )
+        .child(
+            // Overlay scrollbar on the editor's right edge; the theme's
+            // scrollbar mode decides when it is visible.
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .right_0()
+                .w(gpui_kit::base::Scrollbar::width())
+                .child(
+                    gpui_kit::base::Scrollbar::vertical(scroll)
+                        .viewport_from_layout()
+                        .max_fps(60),
+                ),
+        )
         .into_any_element()
 }
 

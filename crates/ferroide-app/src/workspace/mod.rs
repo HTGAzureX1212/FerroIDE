@@ -106,6 +106,8 @@ pub struct Workspace {
     pub find: FindState,
     /// Directory whose children the breadcrumb dropdown shows.
     pub breadcrumb_menu: Option<ferroide_vfs::VfsPath>,
+    /// Scroll position of the project tree.
+    pub project_scroll: ScrollHandle,
 }
 
 impl Global for Workspace {}
@@ -137,6 +139,7 @@ pub fn init(cx: &mut App) {
         recent_projects: Vec::new(),
         find: FindState::default(),
         breadcrumb_menu: None,
+        project_scroll: ScrollHandle::new(),
     });
     cx.global_mut::<Workspace>().recent_projects = project::load_recent_projects(cx);
 

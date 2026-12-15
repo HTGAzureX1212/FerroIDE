@@ -132,6 +132,9 @@ fn complete_project_open(cx: &mut App, project: Project) {
     workspace.editor_error = None;
     workspace.sidebar_visible = true;
     workspace.project_menu_open = false;
+    workspace
+        .project_scroll
+        .set_offset(gpui_kit::Point::default());
     let root = workspace
         .project
         .as_ref()

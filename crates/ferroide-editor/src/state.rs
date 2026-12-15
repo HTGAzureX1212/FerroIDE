@@ -1,6 +1,6 @@
 //! Open documents and tabs.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use ferroide_vfs::VfsPath;
 
@@ -31,7 +31,7 @@ impl Tab {
 /// The set of open documents, their tab order, and the active one.
 #[derive(Debug, Default)]
 pub struct EditorState {
-    documents: Vec<(DocumentId, Document)>,
+    documents: HashMap<DocumentId, Document>,
     tabs: Vec<Tab>,
     active: Option<DocumentId>,
     /// Most recently active first-order: the last entry is the active tab.
@@ -55,15 +55,11 @@ impl EditorState {
     }
 
     pub fn document(&self, id: DocumentId) -> Option<&Document> {
-        self.documents
-            .iter()
-            .find_map(|(doc_id, document)| (*doc_id == id).then_some(document))
+        self.documents.get(&id)
     }
 
     pub fn document_mut(&mut self, id: DocumentId) -> Option<&mut Document> {
-        self.documents
-            .iter_mut()
-            .find_map(|(doc_id, document)| (*doc_id == id).then_some(document))
+        self.documents.get_mut(&id)
     }
 
     pub fn active_document(&self) -> Option<&Document> {
@@ -76,9 +72,7 @@ impl EditorState {
     }
 
     pub fn has_dirty(&self) -> bool {
-        self.documents
-            .iter()
-            .any(|(_, document)| document.is_dirty())
+        self.documents.values().any(Document::is_dirty)
     }
 
     /// Ids of documents with unsaved changes, in tab order.
@@ -110,7 +104,7 @@ impl EditorState {
 
         let id = DocumentId(self.next_id);
         self.next_id += 1;
-        self.documents.push((id, document));
+        self.documents.insert(id, document);
         self.tabs.push(Tab { id });
         self.activate(id);
         id
@@ -135,7 +129,7 @@ impl EditorState {
         let was_active = self.active == Some(id);
 
         self.tabs.retain(|tab| tab.id != id);
-        self.documents.retain(|(doc_id, _)| *doc_id != id);
+        self.documents.remove(&id);
         self.recent.retain(|recent| *recent != id);
 
         if was_active {

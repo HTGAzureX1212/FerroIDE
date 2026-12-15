@@ -15,6 +15,8 @@ use crate::workspace::{self, Workspace};
 
 const ROW_HEIGHT: f32 = 24.0;
 const INDENT: f32 = 14.0;
+const TREE_PADDING: f32 = 4.0;
+const OVERSCAN: usize = 8;
 
 /// Render the project tool window.
 pub fn render(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
@@ -93,17 +95,40 @@ fn header_button(
 
 fn body(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
     if let Some(project) = &workspace.project {
+        let total = project.visible_entries().count();
+        let scroll_y = (-f32::from(workspace.project_scroll.offset().y)).max(0.0);
+        let viewport = f32::from(workspace.project_scroll.bounds().size.height);
+
+        let first = ((scroll_y - TREE_PADDING).max(0.0) / ROW_HEIGHT).floor() as usize;
+        let visible = if viewport > 0.0 {
+            (viewport / ROW_HEIGHT).ceil() as usize + 1
+        } else {
+            60
+        };
+        let start = first.saturating_sub(OVERSCAN).min(total.saturating_sub(1));
+        let end = (first + visible + OVERSCAN).min(total);
+        let top = start as f32 * ROW_HEIGHT;
+        let bottom = (total - end) as f32 * ROW_HEIGHT;
+
         div()
             .id("project-tree")
             .flex_1()
             .min_h_0()
             .w_full()
             .overflow_y_scroll()
-            .py(px(4.0))
-            .children(
-                project
-                    .visible_entries()
-                    .map(|entry| tree_row(theme, project, entry, &workspace.editor_focus)),
+            .track_scroll(&workspace.project_scroll)
+            .child(
+                v_flex()
+                    .py(px(TREE_PADDING))
+                    .when(top > 0.0, |this| this.child(div().h(px(top))))
+                    .children(
+                        project
+                            .visible_entries()
+                            .skip(start)
+                            .take(end - start)
+                            .map(|entry| tree_row(theme, project, entry, &workspace.editor_focus)),
+                    )
+                    .when(bottom > 0.0, |this| this.child(div().h(px(bottom)))),
             )
             .into_any_element()
     } else if workspace.project_loading {
