@@ -228,6 +228,11 @@ impl AppPaths {
         self.state.join("recent_projects.json")
     }
 
+    /// The path of the last-session state file.
+    pub fn session_file(&self) -> PathBuf {
+        self.state.join("session.json")
+    }
+
     /// Optional directory for assets shipped next to the executable.
     pub fn assets_dir(&self) -> PathBuf {
         self.install.join("assets")
@@ -344,6 +349,7 @@ mod tests {
         assert_eq!(paths.fonts_dir(), root.join("config/fonts"));
         assert_eq!(paths.plugins_dir(), root.join("data/plugins"));
         assert_eq!(paths.indexes_dir(), root.join("cache/indexes"));
+        assert_eq!(paths.session_file(), root.join("state/session.json"));
         assert_eq!(
             paths.recent_projects_file(),
             root.join("state/recent_projects.json")
