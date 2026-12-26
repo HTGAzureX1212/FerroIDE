@@ -27,6 +27,7 @@ pub fn confirm_discard(cx: &mut App, window: &mut Window) {
         Some(PendingClose::Tab(id)) => {
             cx.global_mut::<Workspace>().editor.close(id);
             cx.refresh_windows();
+            crate::session::save_workspace(cx);
         }
         Some(PendingClose::Window) => {
             cx.global_mut::<Workspace>().editor.close_all();

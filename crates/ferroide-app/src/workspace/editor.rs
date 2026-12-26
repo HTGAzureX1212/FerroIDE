@@ -34,18 +34,21 @@ pub fn open_project_file(cx: &mut App, path: &VfsPath) {
         let result = load.await;
 
         cx.update(|cx| {
-            let workspace = cx.global_mut::<Workspace>();
-            workspace.editor.clear_pending(&path);
-            match result {
-                Ok(document) => {
-                    workspace.editor.open(document);
-                    workspace.editor_error = None;
-                }
-                Err(error) => {
-                    workspace.editor_error = Some(error.to_string());
+            {
+                let workspace = cx.global_mut::<Workspace>();
+                workspace.editor.clear_pending(&path);
+                match result {
+                    Ok(document) => {
+                        workspace.editor.open(document);
+                        workspace.editor_error = None;
+                    }
+                    Err(error) => {
+                        workspace.editor_error = Some(error.to_string());
+                    }
                 }
             }
             cx.refresh_windows();
+            crate::session::save_workspace(cx);
         });
     })
     .detach();
@@ -107,6 +110,7 @@ pub fn close_tab(cx: &mut App, id: DocumentId) {
     }
     cx.refresh_windows();
     crate::workspace::find::refresh_after_edit(cx);
+    crate::session::save_workspace(cx);
 }
 
 /// Select text with the mouse. `anchor` is kept while dragging.

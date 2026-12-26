@@ -29,13 +29,14 @@ impl Render for MainWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !cx.global::<Workspace>().close_guard_installed {
             cx.global_mut::<Workspace>().close_guard_installed = true;
-            window.on_window_should_close(cx, |_, cx| {
+            window.on_window_should_close(cx, |window, cx| {
                 if cx.global::<Workspace>().editor.has_dirty() {
                     cx.global_mut::<Workspace>().pending_close =
                         Some(crate::workspace::PendingClose::Window);
                     cx.refresh_windows();
                     false
                 } else {
+                    crate::session::save(cx, window);
                     true
                 }
             });

@@ -112,6 +112,10 @@ pub struct Workspace {
     pub welcome_window: Option<AnyWindowHandle>,
     /// The main shell window, once opened.
     pub main_window: Option<AnyWindowHandle>,
+    /// Last saved session, restored at startup.
+    pub session: crate::session::Session,
+    /// A startup restore is in progress; tabs should reopen after the scan.
+    pub restoring_session: bool,
 }
 
 impl Global for Workspace {}
@@ -146,6 +150,8 @@ pub fn init(cx: &mut App) {
         project_scroll: ScrollHandle::new(),
         welcome_window: None,
         main_window: None,
+        session: crate::session::Session::load(cx),
+        restoring_session: false,
     });
     cx.global_mut::<Workspace>().recent_projects = project::load_recent_projects(cx);
 

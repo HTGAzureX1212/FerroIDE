@@ -1641,6 +1641,8 @@ dependencies = [
  "gpui-component",
  "gpui-kit",
  "regex",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

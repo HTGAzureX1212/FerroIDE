@@ -23,6 +23,7 @@ mod about;
 mod actions;
 mod fonts;
 pub mod paths;
+mod session;
 mod shell;
 mod theme;
 mod workspace;
@@ -43,12 +44,14 @@ pub fn run() {
             workspace::init(cx);
 
             init_menus(cx);
-            open_welcome_window(cx);
+            if !session::restore(cx) {
+                open_welcome_window(cx);
+            }
         })
 }
 
 /// The compact, non-resizable window shown until a project is opened.
-fn open_welcome_window(cx: &mut App) {
+pub(crate) fn open_welcome_window(cx: &mut App) {
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::centered(None, size(px(980.0), px(680.0)), cx)),
         is_resizable: false,
@@ -74,12 +77,27 @@ fn open_welcome_window(cx: &mut App) {
 
 /// The full shell window, opened once a project exists.
 pub(crate) fn open_main_window(cx: &mut App) {
+    let window_bounds = cx
+        .global::<Workspace>()
+        .session
+        .window
+        .and_then(|window| {
+            // Ignore unusable geometry (a disconnected display, a corrupt
+            // file) instead of opening an invisible window.
+            let usable = window.width >= 400.0
+                && window.height >= 300.0
+                && window.x.is_finite()
+                && window.y.is_finite();
+            usable.then(|| {
+                WindowBounds::Windowed(gpui_kit::Bounds {
+                    origin: point(px(window.x), px(window.y)),
+                    size: size(px(window.width), px(window.height)),
+                })
+            })
+        })
+        .unwrap_or_else(|| WindowBounds::centered(None, size(px(1440.0), px(900.0)), cx));
     let options = WindowOptions {
-        window_bounds: Some(WindowBounds::centered(
-            None,
-            size(px(1440.0), px(900.0)),
-            cx,
-        )),
+        window_bounds: Some(window_bounds),
         window_min_size: Some(size(px(900.0), px(600.0))),
         ..TitleBar::window_options()
     };

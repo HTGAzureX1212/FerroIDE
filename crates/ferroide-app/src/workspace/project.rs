@@ -147,13 +147,20 @@ fn complete_project_open(cx: &mut App, project: Project) {
 
     // Leave the welcome window for the full shell.
     let welcome = cx.global_mut::<Workspace>().welcome_window.take();
-    if welcome.is_some() {
+    if cx.global::<Workspace>().main_window.is_none() {
         crate::open_main_window(cx);
     }
     if let Some(handle) = welcome {
         cx.update_window(handle, |_, window, _| window.remove_window())
             .ok();
     }
+
+    if cx.global::<Workspace>().restoring_session {
+        cx.global_mut::<Workspace>().restoring_session = false;
+        crate::session::restore_workspace(cx);
+    }
+
+    crate::session::save_workspace(cx);
 }
 
 fn fail_project_open(cx: &mut App, error: impl Into<String>) {
@@ -162,6 +169,13 @@ fn fail_project_open(cx: &mut App, error: impl Into<String>) {
     workspace.project_loading = false;
     workspace.project_error = Some(error.into());
     cx.refresh_windows();
+
+    // A failed startup restore must not leave the app windowless.
+    if cx.global::<Workspace>().main_window.is_none()
+        && cx.global::<Workspace>().welcome_window.is_none()
+    {
+        crate::open_welcome_window(cx);
+    }
 }
 
 pub fn collapse_project(cx: &mut App) {
