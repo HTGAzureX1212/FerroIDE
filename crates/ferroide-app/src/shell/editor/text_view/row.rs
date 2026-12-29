@@ -8,7 +8,8 @@ use gpui_kit::{
     px,
 };
 
-use super::{FONT_SIZE, LINE_HEIGHT, selection::SelectionSegment};
+use super::selection::SelectionSegment;
+use crate::workspace::EditorMetrics;
 
 /// Everything painted around one line's text.
 pub struct LineDecorations {
@@ -22,9 +23,11 @@ pub fn line_row(
     theme: &Theme,
     line_text: &str,
     mono: &SharedString,
+    metrics: EditorMetrics,
     gutter_width: f32,
     decorations: LineDecorations,
 ) -> impl IntoElement {
+    let line_height = metrics.line_height;
     let LineDecorations {
         caret_x,
         segment,
@@ -33,7 +36,7 @@ pub fn line_row(
     } = decorations;
     h_flex()
         .relative()
-        .h(px(LINE_HEIGHT))
+        .h(px(line_height))
         .items_center()
         .when_some(segment, |this, segment| {
             this.child(
@@ -42,7 +45,7 @@ pub fn line_row(
                     .left(px(gutter_width + segment.start))
                     .top_0()
                     .w(px((segment.end - segment.start).max(2.0)))
-                    .h(px(LINE_HEIGHT))
+                    .h(px(line_height))
                     .when(segment.round_left, |this| this.rounded_l(px(3.0)))
                     .when(segment.round_right, |this| this.rounded_r(px(3.0)))
                     .bg(theme.list_active),
@@ -53,7 +56,7 @@ pub fn line_row(
             div()
                 .relative()
                 .flex_shrink_0()
-                .h(px(LINE_HEIGHT))
+                .h(px(line_height))
                 .whitespace_nowrap()
                 .children(find_spans.into_iter().map(|(start, end, current)| {
                     div()
@@ -70,8 +73,8 @@ pub fn line_row(
                         })
                 }))
                 .font_family(mono.clone())
-                .text_size(px(FONT_SIZE))
-                .line_height(px(LINE_HEIGHT))
+                .text_size(px(metrics.font_size))
+                .line_height(px(line_height))
                 .text_color(
                     theme
                         .highlight_theme

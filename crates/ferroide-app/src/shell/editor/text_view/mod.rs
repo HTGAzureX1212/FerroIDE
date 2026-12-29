@@ -32,8 +32,6 @@ use self::{
 use super::highlight::HighlighterState;
 use crate::workspace::{self, FindState, Workspace};
 
-pub const LINE_HEIGHT: f32 = 20.0;
-pub const FONT_SIZE: f32 = 13.0;
 pub const TOP_PADDING: f32 = 6.0;
 
 /// Render the active document's text.
@@ -52,10 +50,12 @@ pub fn text_view(theme: &Theme, workspace: &Workspace, window: &Window) -> AnyEl
     let scroll_to_caret = &workspace.scroll_to_caret;
     let caret_visible = workspace.caret_visible.get();
     let mono = theme.mono_font_family.clone();
+    let metrics = workspace.editor_metrics;
+    let line_height = metrics.line_height;
     let line_count = document.line_count().max(1);
     let gutter = gutter_width(line_count);
     let origin = Rc::new(Cell::new(Point::<Pixels>::default()));
-    let frame = FrameInfo::new(document, window, &mono, theme);
+    let frame = FrameInfo::new(document, window, &mono, metrics, theme);
     let text = document.text();
 
     // GPUI stores the scroll offset as a non-positive value, so negate it
@@ -67,8 +67,8 @@ pub fn text_view(theme: &Theme, workspace: &Workspace, window: &Window) -> AnyEl
     // Reveal the caret once after keyboard editing, without fighting the user
     // when they scroll away from it.
     if scroll_to_caret.replace(false) {
-        let caret_top = TOP_PADDING + frame.caret_line as f32 * LINE_HEIGHT;
-        let caret_bottom = caret_top + LINE_HEIGHT;
+        let caret_top = TOP_PADDING + frame.caret_line as f32 * line_height;
+        let caret_bottom = caret_top + line_height;
         if caret_top < scroll_y {
             scroll_y = caret_top;
         } else if viewport_height > 0.0 && caret_bottom > scroll_y + viewport_height {
@@ -80,19 +80,19 @@ pub fn text_view(theme: &Theme, workspace: &Workspace, window: &Window) -> AnyEl
     }
 
     let first =
-        (((scroll_y - TOP_PADDING).max(0.0) / LINE_HEIGHT).floor() as usize).min(line_count - 1);
+        (((scroll_y - TOP_PADDING).max(0.0) / line_height).floor() as usize).min(line_count - 1);
     // The viewport size is from the previous frame; a generous fallback and
     // overscan cover the first frame and fast scrolling.
     let visible = if viewport_height > 0.0 {
-        (viewport_height / LINE_HEIGHT).ceil() as usize + 1
+        (viewport_height / line_height).ceil() as usize + 1
     } else {
         100
     };
     const OVERSCAN: usize = 6;
     let start = first.saturating_sub(OVERSCAN).min(line_count - 1);
     let end = (first + visible + OVERSCAN).min(line_count);
-    let top_spacer = start * LINE_HEIGHT as usize;
-    let bottom_spacer = (line_count - end) * LINE_HEIGHT as usize;
+    let top_spacer = start * line_height as usize;
+    let bottom_spacer = (line_count - end) * line_height as usize;
     let editor_background = theme
         .highlight_theme
         .style
@@ -180,7 +180,13 @@ pub fn text_view(theme: &Theme, workspace: &Workspace, window: &Window) -> AnyEl
                             let caret_x = (caret_visible && line == frame.caret_line).then(|| {
                                 let range = document.line_range(line);
                                 let caret = frame.caret.get().clamp(range.start, range.end);
-                                measure_prefix(window, &text[range.start..caret], &mono, theme)
+                                measure_prefix(
+                                    window,
+                                    &text[range.start..caret],
+                                    &mono,
+                                    metrics,
+                                    theme,
+                                )
                             });
                             let segment =
                                 selection_segment(document, line, window, &mono, theme, &frame);
@@ -192,12 +198,14 @@ pub fn text_view(theme: &Theme, workspace: &Workspace, window: &Window) -> AnyEl
                                 line_range.clone(),
                                 window,
                                 &mono,
+                                metrics,
                                 theme,
                             );
                             line_row(
                                 theme,
                                 &text[line_range],
                                 &mono,
+                                metrics,
                                 gutter,
                                 row::LineDecorations {
                                     caret_x,
@@ -213,15 +221,16 @@ pub fn text_view(theme: &Theme, workspace: &Workspace, window: &Window) -> AnyEl
                         // Inside the scroll content, so the numbers move with
                         // the text during fast scrolling. Pinned horizontally
                         // with the (one-frame-old) horizontal offset.
-                        .child(gutter_column(
+                        .child(gutter_column(GutterFrame {
                             theme,
                             editor_background,
-                            &mono,
-                            gutter,
-                            start,
-                            end,
-                            -f32::from(offset.x).max(0.0),
-                        )),
+                            mono: &mono,
+                            metrics,
+                            width: gutter,
+                            first: start,
+                            last: end,
+                            left: -f32::from(offset.x).max(0.0),
+                        })),
                 ),
         )
         .child(
@@ -249,6 +258,7 @@ fn find_spans(
     line: Range<usize>,
     window: &Window,
     mono: &SharedString,
+    metrics: crate::workspace::EditorMetrics,
     theme: &Theme,
 ) -> Vec<(f32, f32, bool)> {
     if find.matches.is_empty() {
@@ -275,9 +285,16 @@ fn find_spans(
             window,
             &text[line.start..start],
             mono,
+            metrics,
             theme,
         ));
-        let x1 = f32::from(measure_prefix(window, &text[line.start..end], mono, theme));
+        let x1 = f32::from(measure_prefix(
+            window,
+            &text[line.start..end],
+            mono,
+            metrics,
+            theme,
+        ));
         spans.push((x0, x1, find.current == Some(index)));
     }
 
@@ -349,15 +366,29 @@ fn run(range: Range<usize>, color: Hsla, mono: &SharedString) -> TextRun {
 /// animated scrolling. `left` pins it to the viewport when the text is
 /// scrolled horizontally, and its right edge is the single separator between
 /// the gutter and the code.
-fn gutter_column(
-    theme: &Theme,
+/// What the gutter paints for one frame.
+struct GutterFrame<'a> {
+    theme: &'a Theme,
     editor_background: Hsla,
-    mono: &SharedString,
-    gutter_width: f32,
+    mono: &'a SharedString,
+    metrics: crate::workspace::EditorMetrics,
+    width: f32,
     first: usize,
     last: usize,
     left: f32,
-) -> impl IntoElement {
+}
+
+fn gutter_column(frame: GutterFrame<'_>) -> impl IntoElement {
+    let GutterFrame {
+        theme,
+        editor_background,
+        mono,
+        metrics,
+        width: gutter_width,
+        first,
+        last,
+        left,
+    } = frame;
     // `last` is exclusive: the final rendered row has index `last - 1`.
     let numbers = ((first + 1)..=last)
         .map(|number| number.to_string())
@@ -366,10 +397,10 @@ fn gutter_column(
 
     div()
         .absolute()
-        .top(px(first as f32 * LINE_HEIGHT))
+        .top(px(first as f32 * metrics.line_height))
         .left(px(left))
         .w(px(gutter_width))
-        .h(px((last - first) as f32 * LINE_HEIGHT))
+        .h(px((last - first) as f32 * metrics.line_height))
         .bg(editor_background)
         .border_r_1()
         .border_color(theme.border)
@@ -377,8 +408,8 @@ fn gutter_column(
         .pr(px(8.0))
         .text_right()
         .font_family(mono.clone())
-        .text_size(px(FONT_SIZE))
-        .line_height(px(LINE_HEIGHT))
+        .text_size(px(metrics.font_size))
+        .line_height(px(metrics.line_height))
         .text_color(
             theme
                 .highlight_theme

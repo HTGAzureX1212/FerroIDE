@@ -34,6 +34,7 @@ pub fn handle_key(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
     let mut paste = false;
     let mut edited = false;
 
+    let indent = crate::settings::get(cx).indent();
     let handled = {
         let workspace = cx.global_mut::<Workspace>();
         let Some(document) = workspace.editor.active_document_mut() else {
@@ -105,7 +106,7 @@ pub fn handle_key(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
                 true
             }
             "tab" => {
-                document.insert_text("    ");
+                document.insert_text(&indent);
                 edited = true;
                 true
             }

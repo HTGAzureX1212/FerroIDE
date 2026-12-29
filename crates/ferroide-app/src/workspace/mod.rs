@@ -42,6 +42,45 @@ impl BottomTab {
     }
 }
 
+/// Section shown in the settings window.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SettingsSection {
+    #[default]
+    Appearance,
+    Editor,
+    Behavior,
+    Plugins,
+}
+
+impl SettingsSection {
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Appearance => "Appearance",
+            Self::Editor => "Editor",
+            Self::Behavior => "Behavior",
+            Self::Plugins => "Plugins",
+        }
+    }
+}
+
+/// Editor text metrics, derived from settings.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EditorMetrics {
+    pub font_size: f32,
+    pub line_height: f32,
+    pub tab_size: usize,
+}
+
+impl Default for EditorMetrics {
+    fn default() -> Self {
+        Self {
+            font_size: 13.0,
+            line_height: 20.0,
+            tab_size: 4,
+        }
+    }
+}
+
 /// A tool window hosted in the sidebar.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ToolWindow {
@@ -104,6 +143,8 @@ pub struct Workspace {
     pub recent_projects: Vec<std::path::PathBuf>,
     /// Find/replace bar state.
     pub find: FindState,
+    /// Editor text metrics, kept in sync with settings.
+    pub editor_metrics: EditorMetrics,
     /// Directory whose children the breadcrumb dropdown shows.
     pub breadcrumb_menu: Option<ferroide_vfs::VfsPath>,
     /// Scroll position of the project tree.
@@ -116,6 +157,10 @@ pub struct Workspace {
     pub session: crate::session::Session,
     /// A startup restore is in progress; tabs should reopen after the scan.
     pub restoring_session: bool,
+    /// Settings window, when open.
+    pub settings_window: Option<AnyWindowHandle>,
+    /// Section shown in the settings window.
+    pub settings_section: SettingsSection,
 }
 
 impl Global for Workspace {}
@@ -146,12 +191,15 @@ pub fn init(cx: &mut App) {
         project_menu_open: false,
         recent_projects: Vec::new(),
         find: FindState::default(),
+        editor_metrics: EditorMetrics::default(),
         breadcrumb_menu: None,
         project_scroll: ScrollHandle::new(),
         welcome_window: None,
         main_window: None,
         session: crate::session::Session::load(cx),
         restoring_session: false,
+        settings_window: None,
+        settings_section: SettingsSection::default(),
     });
     cx.global_mut::<Workspace>().recent_projects = project::load_recent_projects(cx);
 
@@ -182,6 +230,22 @@ fn start_caret_blink(cx: &mut App) {
         }
     })
     .detach();
+}
+
+/// Switch the settings window to a section.
+pub fn show_settings_section(cx: &mut App, section: SettingsSection) {
+    cx.global_mut::<Workspace>().settings_section = section;
+    cx.refresh_windows();
+}
+
+/// Copy editor metrics from settings into the workspace.
+pub fn apply_editor_settings(cx: &mut App, settings: &crate::settings::Settings) {
+    let metrics = EditorMetrics {
+        font_size: settings.font_size.clamp(8.0, 32.0),
+        line_height: settings.line_height.clamp(10.0, 64.0),
+        tab_size: settings.tab_size,
+    };
+    cx.global_mut::<Workspace>().editor_metrics = metrics;
 }
 
 pub fn toggle_sidebar(cx: &mut App) {

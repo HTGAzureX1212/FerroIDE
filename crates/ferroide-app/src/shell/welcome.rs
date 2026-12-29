@@ -144,6 +144,7 @@ fn sidebar(theme: &Theme) -> impl IntoElement {
                 .justify_center()
                 .rounded(px(4.0))
                 .hover(|this| this.bg(theme.list_hover))
+                .on_click(|_, _, cx| crate::open_settings_window(cx))
                 .child(JbIcon::Settings.img().w(px(16.0)).h(px(16.0))),
         )
 }

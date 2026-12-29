@@ -7,8 +7,7 @@ use gpui_kit::{
     px,
 };
 
-use super::{FONT_SIZE, LINE_HEIGHT};
-use crate::workspace::Workspace;
+use crate::workspace::{EditorMetrics, Workspace};
 
 fn text_run(len: usize, mono: &SharedString, theme: &Theme) -> TextRun {
     TextRun {
@@ -24,14 +23,20 @@ fn text_run(len: usize, mono: &SharedString, theme: &Theme) -> TextRun {
     }
 }
 
-pub fn measure_prefix(window: &Window, prefix: &str, mono: &SharedString, theme: &Theme) -> Pixels {
+pub fn measure_prefix(
+    window: &Window,
+    prefix: &str,
+    mono: &SharedString,
+    metrics: EditorMetrics,
+    theme: &Theme,
+) -> Pixels {
     if prefix.is_empty() {
         return px(0.0);
     }
 
     let shaped = window.text_system().shape_line(
         SharedString::from(prefix.to_string()),
-        px(FONT_SIZE),
+        px(metrics.font_size),
         &[text_run(prefix.len(), mono, theme)],
         None,
     );
@@ -43,6 +48,7 @@ pub fn index_for_x(
     window: &Window,
     text: &str,
     mono: &SharedString,
+    metrics: EditorMetrics,
     theme: &Theme,
     x: Pixels,
 ) -> usize {
@@ -52,7 +58,7 @@ pub fn index_for_x(
 
     let shaped = window.text_system().shape_line(
         SharedString::from(text.to_string()),
-        px(FONT_SIZE),
+        px(metrics.font_size),
         &[text_run(text.len(), mono, theme)],
         None,
     );
@@ -68,18 +74,26 @@ pub fn hit_test(
     mono: &SharedString,
     gutter: f32,
 ) -> Option<Offset> {
+    let metrics = cx.global::<Workspace>().editor_metrics;
     let workspace = cx.global::<Workspace>();
     let document = workspace.editor.active_document()?;
     let theme = cx.theme();
 
     let local_y = f32::from(position.y - origin.y);
-    let line = (local_y / LINE_HEIGHT).floor().max(0.0) as usize;
+    let line = (local_y / metrics.line_height).floor().max(0.0) as usize;
     let line = line.min(document.line_count().saturating_sub(1));
     let range = document.line_range(line);
     let line_text = &document.text()[range.clone()];
 
     let local_x = f32::from(position.x - origin.x) - gutter;
-    let index = index_for_x(window, line_text, mono, theme, px(local_x.max(0.0)));
+    let index = index_for_x(
+        window,
+        line_text,
+        mono,
+        metrics,
+        theme,
+        px(local_x.max(0.0)),
+    );
 
     Some(Offset::new(range.start + index))
 }

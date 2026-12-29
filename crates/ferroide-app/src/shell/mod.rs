@@ -30,7 +30,9 @@ impl Render for MainWindow {
         if !cx.global::<Workspace>().close_guard_installed {
             cx.global_mut::<Workspace>().close_guard_installed = true;
             window.on_window_should_close(cx, |window, cx| {
-                if cx.global::<Workspace>().editor.has_dirty() {
+                if cx.global::<Workspace>().editor.has_dirty()
+                    && crate::settings::get(cx).confirm_on_close
+                {
                     cx.global_mut::<Workspace>().pending_close =
                         Some(crate::workspace::PendingClose::Window);
                     cx.refresh_windows();

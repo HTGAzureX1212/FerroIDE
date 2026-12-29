@@ -54,6 +54,7 @@ pub(crate) fn selection_segment(
             window,
             &text[line_start..selection.start],
             mono,
+            frame.metrics,
             theme,
         ))
     };
@@ -62,6 +63,7 @@ pub(crate) fn selection_segment(
             window,
             &text[line_start..line_end],
             mono,
+            frame.metrics,
             theme,
         )) + frame.space_width
     } else {
@@ -69,6 +71,7 @@ pub(crate) fn selection_segment(
             window,
             &text[line_start..selection.end.min(line_end)],
             mono,
+            frame.metrics,
             theme,
         ))
     };

@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 
 const THEME_FILE: &str = "themes/islands-dark.json";
-const DEFAULT_THEME: &str = "Islands Dark";
+pub const DEFAULT_THEME: &str = "Islands Dark";
 
 /// Register the bundled theme set and activate Islands Dark.
 ///
@@ -33,4 +33,20 @@ pub fn init(cx: &mut App) {
 
     // Islands Dark is a dark-only theme; keep native window chrome in step.
     cx.set_window_appearance(Some(WindowAppearance::Dark));
+}
+
+/// Switch to a registered theme by name.
+///
+/// Unknown names are ignored, keeping the current theme.
+pub fn apply(cx: &mut App, name: &str) {
+    let Some(config) = ThemeRegistry::global(cx).themes().get(name).cloned() else {
+        return;
+    };
+
+    if config.mode.is_dark() {
+        cx.set_window_appearance(Some(WindowAppearance::Dark));
+    } else {
+        cx.set_window_appearance(Some(WindowAppearance::Light));
+    }
+    Theme::update(cx, |theme| theme.apply_config(&config));
 }

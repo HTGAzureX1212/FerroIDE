@@ -21,10 +21,17 @@ pub struct FrameInfo {
     pub caret_line: usize,
     pub caret: Offset,
     pub space_width: f32,
+    pub metrics: crate::workspace::EditorMetrics,
 }
 
 impl FrameInfo {
-    pub fn new(document: &Document, window: &Window, mono: &SharedString, theme: &Theme) -> Self {
+    pub fn new(
+        document: &Document,
+        window: &Window,
+        mono: &SharedString,
+        metrics: crate::workspace::EditorMetrics,
+        theme: &Theme,
+    ) -> Self {
         let selection = document.selection().range();
         let start_line = document.position_of(Offset::new(selection.start)).line;
         let end_position = document.position_of(Offset::new(selection.end));
@@ -42,7 +49,8 @@ impl FrameInfo {
             selection_end_line: end_line,
             caret_line: document.position_of(caret).line,
             caret,
-            space_width: f32::from(measure_prefix(window, " ", mono, theme)),
+            space_width: f32::from(measure_prefix(window, " ", mono, metrics, theme)),
+            metrics,
         }
     }
 }

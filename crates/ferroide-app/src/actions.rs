@@ -8,6 +8,7 @@ actions!(
         AboutFerroIDE,
         CloseTab,
         OpenFolder,
+        OpenSettings,
         Redo,
         SaveDocument,
         ToggleSidebar,

@@ -2,8 +2,8 @@
 
 use ferroide_assets::icons::JbIcon;
 use gpui_kit::{
-    App, AppContext, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement,
-    Styled,
+    App, AppContext, ElementId, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled,
     component::{Theme, tooltip::Tooltip},
     div,
     prelude::FluentBuilder,
@@ -15,7 +15,7 @@ use gpui_kit::{
 /// The icon is drawn at 60% of `size`. With no action the button is dimmed and
 /// inert; with no tooltip nothing is attached.
 pub fn icon_button(
-    id: &'static str,
+    id: impl Into<ElementId>,
     icon: JbIcon,
     size: f32,
     theme: &Theme,
