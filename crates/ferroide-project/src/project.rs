@@ -144,6 +144,13 @@ impl Project {
     ///
     /// Walks only the components below the root instead of searching the
     /// whole tree.
+    /// Every file in the snapshot, regardless of expansion.
+    pub fn files(&self) -> Files<'_> {
+        Files {
+            stack: vec![&self.tree],
+        }
+    }
+
     pub fn find(&self, path: &VfsPath) -> Option<&ProjectNode> {
         let relative = path.as_path().strip_prefix(self.root.as_path()).ok()?;
         let mut node = &self.tree;
@@ -189,6 +196,25 @@ impl Project {
         }
 
         chain
+    }
+}
+
+/// Lazy depth-first iterator over every file in the tree.
+pub struct Files<'a> {
+    stack: Vec<&'a ProjectNode>,
+}
+
+impl<'a> Iterator for Files<'a> {
+    type Item = &'a ProjectNode;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        loop {
+            let node = self.stack.pop()?;
+            self.stack.extend(node.children.iter());
+            if !node.is_dir() {
+                return Some(node);
+            }
+        }
     }
 }
 

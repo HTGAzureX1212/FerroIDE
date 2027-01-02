@@ -165,6 +165,7 @@ pub fn handle_key(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
 
     if edited {
         cx.global_mut::<Workspace>().editor.pin_active();
+        workspace::document_edited(cx);
         workspace::refresh_after_edit(cx);
     }
 

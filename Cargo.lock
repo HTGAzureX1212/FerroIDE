@@ -1634,6 +1634,7 @@ dependencies = [
  "ferroide-build-info",
  "ferroide-editor",
  "ferroide-language",
+ "ferroide-lsp",
  "ferroide-paths",
  "ferroide-project",
  "ferroide-ui",
@@ -1669,6 +1670,16 @@ dependencies = [
 [[package]]
 name = "ferroide-language"
 version = "2027.1.0"
+
+[[package]]
+name = "ferroide-lsp"
+version = "2027.1.0"
+dependencies = [
+ "async-channel",
+ "serde",
+ "serde_json",
+ "url",
+]
 
 [[package]]
 name = "ferroide-paths"

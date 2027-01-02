@@ -8,9 +8,11 @@
 //! - [`project`]: opening, scanning, and navigating the project tree.
 //! - [`editor`]: opening files, tabs, cursor/selection from the mouse.
 //! - [`save`]: saving documents and the unsaved-changes confirmation flow.
+//! - [`lsp`]: language server sessions and diagnostics.
 
 pub mod editor;
 pub mod find;
+pub mod lsp;
 pub mod project;
 pub mod save;
 
@@ -23,6 +25,7 @@ use ferroide_project::Project;
 use ferroide_vfs::{LocalVfs, Vfs};
 pub use find::*;
 use gpui_kit::{AnyWindowHandle, App, FocusHandle, Global, ScrollHandle};
+pub use lsp::*;
 pub use project::*;
 pub use save::*;
 
@@ -159,6 +162,14 @@ pub struct Workspace {
     pub session: crate::session::Session,
     /// A startup restore is in progress; tabs should reopen after the scan.
     pub restoring_session: bool,
+    /// Running language servers.
+    pub lsp: Vec<LspSession>,
+    /// Language server startup state, for the status bar.
+    pub lsp_status: LspStatus,
+    /// Diagnostics published by language servers.
+    pub diagnostics: Diagnostics,
+    /// A diagnostic to reveal once its file finishes loading.
+    pub pending_jump: Option<(ferroide_vfs::VfsPath, ferroide_editor::Position)>,
     /// Settings window, when open.
     pub settings_window: Option<AnyWindowHandle>,
     /// Section shown in the settings window.
@@ -201,10 +212,14 @@ pub fn init(cx: &mut App) {
         main_window: None,
         session: crate::session::Session::load(cx),
         restoring_session: false,
+        lsp: Vec::new(),
+        lsp_status: LspStatus::default(),
+        diagnostics: Diagnostics::default(),
+        pending_jump: None,
         settings_window: None,
         settings_section: SettingsSection::default(),
     });
-    cx.global_mut::<Workspace>().recent_projects = project::load_recent_projects(cx);
+    cx.global_mut::<Workspace>().recent_projects = load_recent_projects(cx);
 
     start_caret_blink(cx);
 }

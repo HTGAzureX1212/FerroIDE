@@ -11,6 +11,7 @@ ferroide-assets = { workspace = true }
 ferroide-build-info = { workspace = true }
 ferroide-editor = { workspace = true }
 ferroide-language = { workspace = true }
+ferroide-lsp = { workspace = true }
 ferroide-paths = { workspace = true }
 ferroide-project = { workspace = true }
 ferroide-ui = { workspace = true }

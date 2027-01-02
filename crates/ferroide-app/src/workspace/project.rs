@@ -6,7 +6,10 @@ use ferroide_project::Project;
 use ferroide_vfs::VfsPath;
 use gpui_kit::{App, AppContext, PathPromptOptions};
 
-use crate::{paths, workspace::Workspace};
+use crate::{
+    paths,
+    workspace::{Workspace, lsp},
+};
 
 const MAX_RECENT_PROJECTS: usize = 20;
 
@@ -161,6 +164,7 @@ fn complete_project_open(cx: &mut App, project: Project) {
     }
 
     crate::session::save_workspace(cx);
+    lsp::start_servers(cx);
 }
 
 fn fail_project_open(cx: &mut App, error: impl Into<String>) {

@@ -6,6 +6,7 @@ members = [
     "crates/ferroide-build-info",
     "crates/ferroide-editor",
     "crates/ferroide-language",
+    "crates/ferroide-lsp",
     "crates/ferroide-paths",
     "crates/ferroide-project",
     "crates/ferroide-ui",
@@ -25,16 +26,19 @@ ferroide-assets = { path = "crates/ferroide-assets" }
 ferroide-build-info = { path = "crates/ferroide-build-info" }
 ferroide-editor = { path = "crates/ferroide-editor" }
 ferroide-language = { path = "crates/ferroide-language" }
+ferroide-lsp = { path = "crates/ferroide-lsp" }
 ferroide-paths = { path = "crates/ferroide-paths" }
 ferroide-project = { path = "crates/ferroide-project" }
 ferroide-ui = { path = "crates/ferroide-ui" }
 ferroide-vfs = { path = "crates/ferroide-vfs" }
 
+async-channel = "2"
 dirs = "7.0.0"
 gpui-kit = { version = "0.13.0", features = ["gpui-fast"] }
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+url = "2"
 rust-embed = { version = "8.14.0", features = ["debug-embed"] }
 
 [patch.crates-io]

@@ -4,7 +4,7 @@ use ferroide_editor::{Document, DocumentId, Offset, Selection};
 use ferroide_vfs::VfsPath;
 use gpui_kit::{App, AppContext};
 
-use crate::workspace::{PendingClose, Workspace};
+use crate::workspace::{self as ws, PendingClose, Workspace, lsp};
 
 /// Select a tree entry, then open it in the editor.
 pub fn open_project_file(cx: &mut App, path: &VfsPath) {
@@ -43,23 +43,44 @@ fn open_path(cx: &mut App, path: &VfsPath, preview: bool) {
         let result = load.await;
 
         cx.update(|cx| {
-            {
+            let (opened_text, jump) = {
                 let workspace = cx.global_mut::<Workspace>();
                 workspace.editor.clear_pending(&path);
-                match result {
+                let mut jump = None;
+                let opened_text = match result {
                     Ok(document) => {
+                        let text = document.text().to_string();
                         if preview {
                             workspace.editor.open_preview(document);
                         } else {
                             workspace.editor.open(document);
                         }
                         workspace.editor_error = None;
+
+                        // Reveal a diagnostic clicked before the file loaded.
+                        if let Some((target, position)) = workspace.pending_jump.clone()
+                            && target == path
+                        {
+                            workspace.pending_jump = None;
+                            jump = Some(position);
+                        }
+                        Some(text)
                     }
                     Err(error) => {
                         workspace.editor_error = Some(error.to_string());
+                        None
                     }
-                }
+                };
+                (opened_text, jump)
+            };
+
+            if let Some(text) = &opened_text {
+                lsp::did_open(cx, &path, text);
             }
+            if let Some(position) = jump {
+                lsp::jump_to(cx, position);
+            }
+
             cx.refresh_windows();
             crate::session::save_workspace(cx);
         });
@@ -74,6 +95,7 @@ pub fn undo(cx: &mut App) {
         .active_document_mut()
         .is_some_and(|document| document.undo())
     {
+        lsp::document_edited(cx);
         cx.refresh_windows();
     }
 }
@@ -85,6 +107,7 @@ pub fn redo(cx: &mut App) {
         .active_document_mut()
         .is_some_and(|document| document.redo())
     {
+        lsp::document_edited(cx);
         cx.refresh_windows();
     }
 }
@@ -126,12 +149,27 @@ pub fn close_tab(cx: &mut App, id: DocumentId) {
 
     if dirty {
         cx.global_mut::<Workspace>().pending_close = Some(PendingClose::Tab(id));
+        cx.refresh_windows();
     } else {
-        cx.global_mut::<Workspace>().editor.close(id);
+        close_document(cx, id);
+    }
+    ws::find::refresh_after_edit(cx);
+    crate::session::save_workspace(cx);
+}
+
+/// Close a tab and tell its language server.
+pub fn close_document(cx: &mut App, id: DocumentId) {
+    let path = cx
+        .global::<Workspace>()
+        .editor
+        .document(id)
+        .and_then(|document| document.path().cloned());
+
+    cx.global_mut::<Workspace>().editor.close(id);
+    if let Some(path) = path {
+        lsp::did_close(cx, &path);
     }
     cx.refresh_windows();
-    crate::workspace::find::refresh_after_edit(cx);
-    crate::session::save_workspace(cx);
 }
 
 /// Select text with the mouse. `anchor` is kept while dragging.

@@ -36,6 +36,8 @@ pub fn render(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
         .bg(theme.tokens.status_bar)
         .left(breadcrumbs(theme, workspace, document))
         .right(Label::caption(format!("Ln {line}, Col {column}"), theme))
+        .right(lsp_indicator(theme, workspace))
+        .right(problem_counts(theme, workspace))
         .right(Label::caption("UTF-8", theme))
         .right(Label::caption(language, theme))
 }
@@ -201,4 +203,59 @@ fn text_crumb(text: &str, color: Hsla, strong: bool) -> impl IntoElement {
         })
         .text_color(color)
         .child(text.to_string())
+}
+
+/// Error and warning counts, hidden when there are none.
+fn problem_counts(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
+    let (errors, warnings) = workspace.diagnostics.counts();
+
+    h_flex()
+        .gap(px(6.0))
+        .items_center()
+        .when(errors > 0, |this| {
+            this.child(count_badge(JbIcon::Error, errors, theme.danger))
+        })
+        .when(warnings > 0, |this| {
+            this.child(count_badge(JbIcon::Warning, warnings, theme.warning))
+        })
+}
+
+fn count_badge(icon: JbIcon, count: usize, color: Hsla) -> impl IntoElement {
+    h_flex()
+        .gap(px(3.0))
+        .items_center()
+        .child(icon.img().w(px(12.0)).h(px(12.0)))
+        .child(
+            div()
+                .text_size(px(11.0))
+                .line_height(px(14.0))
+                .text_color(color)
+                .child(count.to_string()),
+        )
+}
+
+/// Language server state: a dot and the language it serves.
+fn lsp_indicator(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
+    use crate::workspace::LspStatus;
+
+    let (color, label) = match &workspace.lsp_status {
+        LspStatus::Idle => (theme.muted_foreground, "LSP".to_string()),
+        LspStatus::Starting => (theme.warning, "LSP starting…".to_string()),
+        LspStatus::Running => (theme.success, "LSP ready".to_string()),
+        LspStatus::Failed(message) => (theme.danger, message.clone()),
+    };
+
+    h_flex()
+        .gap(px(4.0))
+        .items_center()
+        .child(div().size(px(6.0)).rounded(px(3.0)).bg(color))
+        .child(
+            div()
+                .max_w(px(160.0))
+                .truncate()
+                .text_size(px(11.0))
+                .line_height(px(14.0))
+                .text_color(theme.muted_foreground)
+                .child(label),
+        )
 }

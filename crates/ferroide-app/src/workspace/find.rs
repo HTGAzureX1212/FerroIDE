@@ -8,7 +8,7 @@ use std::ops::Range;
 use ferroide_editor::{Offset, Selection};
 use gpui_kit::App;
 
-use crate::workspace::Workspace;
+use crate::workspace::{Workspace, lsp};
 
 /// Which find field receives typed input.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -290,6 +290,7 @@ pub fn replace_current(cx: &mut App) {
             &replacement,
         );
     }
+    lsp::document_edited(cx);
 
     {
         let workspace = cx.global_mut::<Workspace>();
@@ -320,6 +321,7 @@ pub fn replace_all(cx: &mut App) {
             );
         }
     }
+    lsp::document_edited(cx);
 
     {
         let workspace = cx.global_mut::<Workspace>();

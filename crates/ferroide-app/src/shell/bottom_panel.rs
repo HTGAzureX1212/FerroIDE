@@ -4,9 +4,13 @@
 //! active tool's title, terminal session controls, and the overflow/hide
 //! actions on the right.
 
+use ferroide_assets::icons::JbIcon;
+use ferroide_lsp::{Diagnostic, DiagnosticSeverity};
 use ferroide_ui::components::typography::LabelExt;
+use ferroide_vfs::VfsPath;
 use gpui_kit::{
-    App, FontWeight, Hsla, IntoElement, ParentElement, Styled,
+    AnyElement, App, FontWeight, Hsla, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled,
     assets::IconName,
     component::{
         Icon, Sizable, Theme,
@@ -135,9 +139,7 @@ fn content(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
         .w_full()
         .p(spacing.md)
         .child(match workspace.bottom_tab {
-            BottomTab::Problems => {
-                Label::caption("No problems detected.", theme).into_any_element()
-            }
+            BottomTab::Problems => problems(theme, workspace),
             BottomTab::Terminal => div()
                 .whitespace_nowrap()
                 .font_family(mono)
@@ -147,4 +149,85 @@ fn content(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
                 .child("Terminal will appear here.")
                 .into_any_element(),
         })
+}
+
+/// Diagnostics from every language server, grouped by file order.
+fn problems(theme: &Theme, workspace: &Workspace) -> AnyElement {
+    let diagnostics = workspace.diagnostics.all();
+
+    if diagnostics.is_empty() {
+        return Label::caption("No problems detected.", theme).into_any_element();
+    }
+
+    v_flex()
+        .id("problems-list")
+        .gap(px(1.0))
+        .children(
+            diagnostics
+                .into_iter()
+                .map(|(path, diagnostic)| problem_row(theme, path, diagnostic)),
+        )
+        .into_any_element()
+}
+
+fn problem_row(theme: &Theme, path: &VfsPath, diagnostic: &Diagnostic) -> AnyElement {
+    let (icon, color) = match diagnostic.severity() {
+        DiagnosticSeverity::Error => (JbIcon::Error, theme.danger),
+        DiagnosticSeverity::Warning => (JbIcon::Warning, theme.warning),
+        _ => (JbIcon::Project, theme.muted_foreground),
+    };
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let line = diagnostic.range.start.line + 1;
+    let column = diagnostic.range.start.character + 1;
+    let message = diagnostic.message.replace('\n', " ");
+    let path = path.clone();
+    let diagnostic = diagnostic.clone();
+
+    h_flex()
+        .id(gpui_kit::ElementId::named_usize(
+            "problem",
+            line as usize * 100_000 + column as usize,
+        ))
+        .h(px(22.0))
+        .w_full()
+        .flex_shrink_0()
+        .gap(px(6.0))
+        .px(px(4.0))
+        .items_center()
+        .rounded(px(4.0))
+        .hover(|this| this.bg(theme.list_hover))
+        .on_click(move |_, _, cx| {
+            workspace::open_diagnostic(cx, &path, &diagnostic);
+        })
+        .child(icon.img().w(px(14.0)).h(px(14.0)).flex_shrink_0())
+        .child(
+            div()
+                .flex_shrink_0()
+                .text_size(px(12.0))
+                .line_height(px(16.0))
+                .text_color(theme.foreground)
+                .child(name),
+        )
+        .child(
+            div()
+                .flex_shrink_0()
+                .text_size(px(11.0))
+                .line_height(px(16.0))
+                .text_color(theme.muted_foreground)
+                .child(format!("{line}:{column}")),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(px(12.0))
+                .line_height(px(16.0))
+                .text_color(color)
+                .child(message),
+        )
+        .into_any_element()
 }

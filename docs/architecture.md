@@ -13,6 +13,7 @@ ferroide-ui         reusable UI components (typography, window chrome, widgets)
 ferroide-assets     bundled fonts, themes, icons, file-type mapping, asset source
 ferroide-editor     editor model: buffers, documents, selections, history, tabs
 ferroide-language   language registry: descriptors, file matching, built-ins
+ferroide-lsp        LSP client: JSON-RPC framing, process transport, diagnostics
 ferroide-project    project tree snapshot, scanning, expansion and selection
 ferroide-vfs        virtual filesystem: VfsPath, LocalVfs, MemoryVfs
 ferroide-paths      platform config/data/cache/log/state directories
@@ -59,6 +60,7 @@ src/
   workspace/
     mod.rs           Workspace global, layout state
     project.rs       opening, scanning, breadcrumbs
+    lsp.rs           language server sessions and diagnostics
     find.rs          find/replace state
     editor.rs        opening files, tabs, undo/redo, mouse
     save.rs          saving and close confirmation
