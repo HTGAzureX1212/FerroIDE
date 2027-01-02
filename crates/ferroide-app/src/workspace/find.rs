@@ -25,6 +25,10 @@ pub struct FindState {
     pub replace_visible: bool,
     pub query: String,
     pub replacement: String,
+    /// Byte caret in the query field.
+    pub query_caret: usize,
+    /// Byte caret in the replace field.
+    pub replace_caret: usize,
     pub focus: FindField,
     /// Match ranges in the active document, in order.
     pub matches: Vec<Range<usize>>,
@@ -71,6 +75,7 @@ pub fn open(cx: &mut App, replace: bool) {
             find.replace_visible = true;
         }
         find.focus = FindField::Query;
+        find.query_caret = find.query.len();
         refresh(workspace);
     }
 
@@ -87,13 +92,43 @@ pub fn close(cx: &mut App) {
     cx.refresh_windows();
 }
 
-/// Append typed text to the focused field.
+/// Insert typed text at the caret of the focused field.
 pub fn type_text(cx: &mut App, text: &str) {
     {
         let workspace = cx.global_mut::<Workspace>();
-        match workspace.find.focus {
-            FindField::Query => workspace.find.query.push_str(text),
-            FindField::Replace => workspace.find.replacement.push_str(text),
+        let find = &mut workspace.find;
+        let (field, caret) = match find.focus {
+            FindField::Query => (&mut find.query, &mut find.query_caret),
+            FindField::Replace => (&mut find.replacement, &mut find.replace_caret),
+        };
+
+        *caret = (*caret).min(field.len());
+        field.insert_str(*caret, text);
+        *caret += text.len();
+        refresh(workspace);
+    }
+
+    if cx.global::<Workspace>().find.focus == FindField::Query {
+        select_current(cx);
+    }
+    cx.refresh_windows();
+}
+
+/// Remove the character before the caret of the focused field.
+pub fn backspace(cx: &mut App) {
+    {
+        let workspace = cx.global_mut::<Workspace>();
+        let find = &mut workspace.find;
+        let (field, caret) = match find.focus {
+            FindField::Query => (&mut find.query, &mut find.query_caret),
+            FindField::Replace => (&mut find.replacement, &mut find.replace_caret),
+        };
+
+        *caret = (*caret).min(field.len());
+        if *caret > 0 {
+            let start = prev_boundary(field, *caret);
+            field.replace_range(start..*caret, "");
+            *caret = start;
         }
         refresh(workspace);
     }
@@ -104,22 +139,52 @@ pub fn type_text(cx: &mut App, text: &str) {
     cx.refresh_windows();
 }
 
-/// Remove the last character from the focused field.
-pub fn backspace(cx: &mut App) {
+/// Move the caret of the focused field by one character.
+pub fn move_caret(cx: &mut App, forward: bool) {
+    let find = &mut cx.global_mut::<Workspace>().find;
+    let (field, caret) = match find.focus {
+        FindField::Query => (&find.query, &mut find.query_caret),
+        FindField::Replace => (&find.replacement, &mut find.replace_caret),
+    };
+
+    *caret = (*caret).min(field.len());
+    *caret = if forward {
+        next_boundary(field, *caret)
+    } else {
+        prev_boundary(field, *caret)
+    };
+    cx.refresh_windows();
+}
+
+/// Move the caret to the start or end of the focused field.
+pub fn caret_to_edge(cx: &mut App, end: bool) {
+    let find = &mut cx.global_mut::<Workspace>().find;
+    let (field, caret) = match find.focus {
+        FindField::Query => (&find.query, &mut find.query_caret),
+        FindField::Replace => (&find.replacement, &mut find.replace_caret),
+    };
+
+    *caret = if end { field.len() } else { 0 };
+    cx.refresh_windows();
+}
+
+/// Delete the character after the caret of the focused field.
+pub fn delete_forward(cx: &mut App) {
     {
         let workspace = cx.global_mut::<Workspace>();
-        let field = match workspace.find.focus {
-            FindField::Query => &mut workspace.find.query,
-            FindField::Replace => &mut workspace.find.replacement,
+        let find = &mut workspace.find;
+        let (field, caret) = match find.focus {
+            FindField::Query => (&mut find.query, &mut find.query_caret),
+            FindField::Replace => (&mut find.replacement, &mut find.replace_caret),
         };
-        field.pop();
+
+        *caret = (*caret).min(field.len());
+        if *caret < field.len() {
+            let end = next_boundary(field, *caret);
+            field.replace_range(*caret..end, "");
+        }
         refresh(workspace);
     }
-
-    if cx.global::<Workspace>().find.focus == FindField::Query {
-        select_current(cx);
-    }
-    cx.refresh_windows();
 }
 
 pub fn next(cx: &mut App) {
@@ -186,7 +251,12 @@ pub fn toggle_replace(cx: &mut App) {
 
 /// Focus a specific find field.
 pub fn focus_field(cx: &mut App, field: FindField) {
-    cx.global_mut::<Workspace>().find.focus = field;
+    let find = &mut cx.global_mut::<Workspace>().find;
+    find.focus = field;
+    match field {
+        FindField::Query => find.query_caret = find.query.len(),
+        FindField::Replace => find.replace_caret = find.replacement.len(),
+    }
     cx.refresh_windows();
 }
 
@@ -197,6 +267,10 @@ pub fn switch_field(cx: &mut App) {
         FindField::Query if find.replace_visible => FindField::Replace,
         _ => FindField::Query,
     };
+    match find.focus {
+        FindField::Query => find.query_caret = find.query.len(),
+        FindField::Replace => find.replace_caret = find.replacement.len(),
+    }
     cx.refresh_windows();
 }
 
@@ -332,4 +406,21 @@ fn select_current(cx: &mut App) {
         ));
     }
     workspace.scroll_to_caret.set(true);
+}
+
+fn prev_boundary(text: &str, at: usize) -> usize {
+    text[..at.min(text.len())]
+        .char_indices()
+        .next_back()
+        .map(|(index, _)| index)
+        .unwrap_or(0)
+}
+
+fn next_boundary(text: &str, at: usize) -> usize {
+    let at = at.min(text.len());
+    text[at..]
+        .chars()
+        .next()
+        .map(|character| at + character.len_utf8())
+        .unwrap_or(text.len())
 }

@@ -58,6 +58,7 @@ pub fn render(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
                 .border_color(theme.border)
                 .bg(theme.popover)
                 .shadow_lg()
+                .occlude()
                 .on_mouse_down(gpui_kit::MouseButton::Left, |_, _, cx| {
                     cx.stop_propagation()
                 })

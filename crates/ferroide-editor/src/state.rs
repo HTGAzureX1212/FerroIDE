@@ -16,15 +16,35 @@ impl DocumentId {
     }
 }
 
+/// How long a tab stays when another file is opened from the tree.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TabKind {
+    /// A single transient tab, replaced by the next preview open and pinned
+    /// by editing.
+    #[default]
+    Preview,
+    /// Stays until closed.
+    Pinned,
+}
+
 /// One tab in the editor, pointing at an open document.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tab {
     id: DocumentId,
+    kind: TabKind,
 }
 
 impl Tab {
     pub const fn id(self) -> DocumentId {
         self.id
+    }
+
+    pub const fn kind(self) -> TabKind {
+        self.kind
+    }
+
+    pub const fn is_preview(self) -> bool {
+        matches!(self.kind, TabKind::Preview)
     }
 }
 
@@ -93,8 +113,64 @@ impl EditorState {
             .find_map(|(id, document)| (document.path() == Some(path)).then_some(*id))
     }
 
-    /// Add a document, or focus it if its path is already open.
+    /// Add a pinned document, or focus it if its path is already open.
     pub fn open(&mut self, document: Document) -> DocumentId {
+        self.open_with_kind(document, TabKind::Pinned)
+    }
+
+    /// Open a document in the transient preview tab.
+    ///
+    /// If the file is already open it is focused. Otherwise it replaces an
+    /// existing preview tab when that tab has no unsaved changes, keeping its
+    /// position; a modified preview is pinned first.
+    pub fn open_preview(&mut self, document: Document) -> DocumentId {
+        if let Some(path) = document.path()
+            && let Some(existing) = self.find_by_path(path)
+        {
+            self.activate(existing);
+            return existing;
+        }
+
+        let slot = self
+            .tabs
+            .iter()
+            .position(|tab| tab.is_preview())
+            .filter(|slot| {
+                let id = self.tabs[*slot].id;
+                let clean = self
+                    .document(id)
+                    .is_none_or(|document| !document.is_dirty());
+                if !clean {
+                    self.tabs[*slot].kind = TabKind::Pinned;
+                }
+                clean
+            });
+
+        let id = DocumentId(self.next_id);
+        self.next_id += 1;
+        self.documents.insert(id, document);
+
+        match slot {
+            Some(index) => {
+                let old = self.tabs[index].id;
+                self.tabs[index] = Tab {
+                    id,
+                    kind: TabKind::Preview,
+                };
+                self.documents.remove(&old);
+                self.recent.retain(|recent| *recent != old);
+            }
+            None => self.tabs.push(Tab {
+                id,
+                kind: TabKind::Preview,
+            }),
+        }
+
+        self.activate(id);
+        id
+    }
+
+    fn open_with_kind(&mut self, document: Document, kind: TabKind) -> DocumentId {
         if let Some(path) = document.path()
             && let Some(existing) = self.find_by_path(path)
         {
@@ -105,9 +181,35 @@ impl EditorState {
         let id = DocumentId(self.next_id);
         self.next_id += 1;
         self.documents.insert(id, document);
-        self.tabs.push(Tab { id });
+        self.tabs.push(Tab { id, kind });
         self.activate(id);
         id
+    }
+
+    /// Pin the active tab, e.g. after editing a preview.
+    ///
+    /// Returns whether a preview was pinned.
+    pub fn pin_active(&mut self) -> bool {
+        let Some(id) = self.active else {
+            return false;
+        };
+
+        if let Some(tab) = self
+            .tabs
+            .iter_mut()
+            .find(|tab| tab.id == id && tab.is_preview())
+        {
+            tab.kind = TabKind::Pinned;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Index of the active tab, for scrolling it into view.
+    pub fn active_index(&self) -> Option<usize> {
+        let active = self.active?;
+        self.tabs.iter().position(|tab| tab.id == active)
     }
 
     pub fn activate(&mut self, id: DocumentId) -> bool {
@@ -288,5 +390,43 @@ mod tests {
         assert!(editor.is_empty());
         assert_eq!(editor.active_id(), None);
         assert!(editor.active_document().is_none());
+    }
+
+    #[test]
+    fn preview_tabs_are_replaced_until_pinned() {
+        let (vfs, root) = fixture("preview");
+        let mut editor = EditorState::default();
+
+        let a = editor.open_preview(document(&vfs, &root, "a.rs"));
+        let b = editor.open_preview(document(&vfs, &root, "b.rs"));
+
+        assert_eq!(
+            editor.tabs().len(),
+            1,
+            "the second preview replaced the first"
+        );
+        assert_ne!(a, b);
+        assert_eq!(editor.tabs()[0].id(), b);
+        assert!(editor.tabs()[0].is_preview());
+        assert!(editor.document(a).is_none());
+        assert_eq!(editor.active_id(), Some(b));
+
+        assert!(editor.pin_active());
+        assert!(!editor.tabs()[0].is_preview());
+
+        editor.open_preview(document(&vfs, &root, "c.rs"));
+        assert_eq!(editor.tabs().len(), 2, "a pinned tab is never replaced");
+    }
+
+    #[test]
+    fn opening_an_open_file_does_not_duplicate_it() {
+        let (vfs, root) = fixture("preview-dedupe");
+        let mut editor = EditorState::default();
+
+        let a = editor.open(document(&vfs, &root, "a.rs"));
+        let again = editor.open_preview(document(&vfs, &root, "a.rs"));
+
+        assert_eq!(a, again);
+        assert_eq!(editor.tabs().len(), 1);
     }
 }

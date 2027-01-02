@@ -149,6 +149,8 @@ pub struct Workspace {
     pub breadcrumb_menu: Option<ferroide_vfs::VfsPath>,
     /// Scroll position of the project tree.
     pub project_scroll: ScrollHandle,
+    /// Scroll position of the editor tab strip.
+    pub tab_scroll: ScrollHandle,
     /// The small welcome window, until a project is opened.
     pub welcome_window: Option<AnyWindowHandle>,
     /// The main shell window, once opened.
@@ -194,6 +196,7 @@ pub fn init(cx: &mut App) {
         editor_metrics: EditorMetrics::default(),
         breadcrumb_menu: None,
         project_scroll: ScrollHandle::new(),
+        tab_scroll: ScrollHandle::new(),
         welcome_window: None,
         main_window: None,
         session: crate::session::Session::load(cx),

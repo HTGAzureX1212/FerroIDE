@@ -45,6 +45,7 @@ pub fn render(theme: &Theme, workspace: &Workspace, window: &Window) -> impl Int
                     &workspace.editor,
                     editor_background,
                     workspace.hovered_tab,
+                    &workspace.tab_scroll,
                 ))
             })
             .when(workspace.find.open, |this| {

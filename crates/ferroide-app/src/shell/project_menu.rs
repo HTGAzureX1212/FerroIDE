@@ -53,8 +53,9 @@ pub fn render(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
                 .bg(theme.popover)
                 .text_color(theme.popover_foreground)
                 .shadow_lg()
-                // Give the panel its own hitbox so clicks inside it do not
-                // reach the backdrop.
+                // Own the pointer over the menu: clicks stop here, and the
+                // rows underneath (tree, activity bar) do not get hover.
+                .occlude()
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .child(action("project-new", "New Project…", theme, None))
                 .child(action(
@@ -155,6 +156,7 @@ fn project_entry(
 ) -> impl IntoElement {
     h_flex()
         .id(id)
+        .w_full()
         .h(px(34.0))
         .px(px(6.0))
         .gap(px(8.0))

@@ -19,6 +19,7 @@ pub fn tab_bar(
     editor: &EditorState,
     editor_background: Hsla,
     hovered_tab: Option<DocumentId>,
+    tab_scroll: &gpui_kit::ScrollHandle,
 ) -> impl IntoElement {
     h_flex()
         .id("editor-tabs")
@@ -31,6 +32,7 @@ pub fn tab_bar(
         .px(px(6.0))
         .bg(editor_background)
         .overflow_x_scroll()
+        .track_scroll(tab_scroll)
         .children(
             editor
                 .tabs()
@@ -96,7 +98,12 @@ fn tab_item(
         })
         .on_click(move |_, _, cx| workspace::activate_tab(cx, id))
         .child(icon.img().w(px(16.0)).h(px(16.0)).flex_shrink_0())
-        .child(div().min_w_0().truncate().child(SharedString::from(title)))
+        .child(
+            // Preview tabs are marked only by their transient behavior: no
+            // italic face of the UI font is bundled, and requesting one
+            // renders the title with missing glyphs.
+            div().min_w_0().truncate().child(SharedString::from(title)),
+        )
         .child(
             div()
                 .id(ElementId::named_usize("tab-close", id.get() as usize))

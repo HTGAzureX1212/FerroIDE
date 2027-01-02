@@ -8,6 +8,15 @@ use crate::workspace::{PendingClose, Workspace};
 
 /// Select a tree entry, then open it in the editor.
 pub fn open_project_file(cx: &mut App, path: &VfsPath) {
+    open_path(cx, path, false);
+}
+
+/// Open a file in the transient preview tab, replacing the previous preview.
+pub fn preview_project_file(cx: &mut App, path: &VfsPath) {
+    open_path(cx, path, true);
+}
+
+fn open_path(cx: &mut App, path: &VfsPath, preview: bool) {
     if let Some(project) = cx.global_mut::<Workspace>().project.as_mut() {
         project.select(path);
     }
@@ -39,7 +48,11 @@ pub fn open_project_file(cx: &mut App, path: &VfsPath) {
                 workspace.editor.clear_pending(&path);
                 match result {
                     Ok(document) => {
-                        workspace.editor.open(document);
+                        if preview {
+                            workspace.editor.open_preview(document);
+                        } else {
+                            workspace.editor.open(document);
+                        }
                         workspace.editor_error = None;
                     }
                     Err(error) => {
@@ -83,7 +96,15 @@ pub fn activate_tab(cx: &mut App, id: DocumentId) {
         workspace
             .editor_scroll
             .set_offset(gpui_kit::Point::default());
+        scroll_active_tab_into_view(workspace);
         cx.refresh_windows();
+    }
+}
+
+/// Ask the tab strip to reveal the active tab on its next prepaint.
+fn scroll_active_tab_into_view(workspace: &Workspace) {
+    if let Some(index) = workspace.editor.active_index() {
+        workspace.tab_scroll.scroll_to_item(index);
     }
 }
 

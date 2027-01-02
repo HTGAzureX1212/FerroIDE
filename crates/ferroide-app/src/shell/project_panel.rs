@@ -187,7 +187,7 @@ fn tree_row(
             if is_dir {
                 workspace::toggle_project_dir(cx, &path);
             } else {
-                workspace::open_project_file(cx, &path);
+                workspace::preview_project_file(cx, &path);
                 window.focus(&editor_focus, cx);
             }
         })

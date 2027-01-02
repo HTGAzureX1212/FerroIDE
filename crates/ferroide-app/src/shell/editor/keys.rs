@@ -164,6 +164,7 @@ pub fn handle_key(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
     }
 
     if edited {
+        cx.global_mut::<Workspace>().editor.pin_active();
         workspace::refresh_after_edit(cx);
     }
 
@@ -191,9 +192,11 @@ fn handle_find_key(event: &KeyDownEvent, cx: &mut App) -> bool {
         }
         "up" => workspace::previous(cx),
         "down" => workspace::next(cx),
-        // The fields have no caret yet; consume these so they do not move
-        // the editor cursor behind the bar.
-        "left" | "right" | "home" | "end" => {}
+        "left" => workspace::move_caret(cx, false),
+        "right" => workspace::move_caret(cx, true),
+        "home" => workspace::caret_to_edge(cx, false),
+        "end" => workspace::caret_to_edge(cx, true),
+        "delete" => workspace::delete_forward(cx),
         "tab" => workspace::switch_field(cx),
         "backspace" => workspace::backspace(cx),
         "f" if modifiers.platform => {}
