@@ -151,7 +151,7 @@ fn complete_project_open(cx: &mut App, project: Project) {
     // Leave the welcome window for the full shell.
     let welcome = cx.global_mut::<Workspace>().welcome_window.take();
     if cx.global::<Workspace>().main_window.is_none() {
-        crate::open_main_window(cx);
+        crate::windows::open_main_window(cx);
     }
     if let Some(handle) = welcome {
         cx.update_window(handle, |_, window, _| window.remove_window())
@@ -178,7 +178,7 @@ fn fail_project_open(cx: &mut App, error: impl Into<String>) {
     if cx.global::<Workspace>().main_window.is_none()
         && cx.global::<Workspace>().welcome_window.is_none()
     {
-        crate::open_welcome_window(cx);
+        crate::windows::open_welcome_window(cx);
     }
 }
 

@@ -3,13 +3,13 @@
 pub mod activity_bar;
 pub mod bottom_panel;
 pub mod breadcrumb_menu;
+pub mod breadcrumbs;
 pub mod editor;
 pub mod project_menu;
 pub mod project_panel;
 pub mod status_bar;
 pub mod title_bar;
 pub mod tool_window;
-pub mod welcome;
 
 use gpui_kit::{
     Context, IntoElement, ParentElement, Render, Styled, Window,
@@ -55,7 +55,7 @@ impl Render for MainWindow {
             .child(title_bar::render(theme, workspace))
             .when(
                 workspace.project.is_none() && !workspace.project_loading,
-                |this| this.child(welcome::render(theme, workspace)),
+                |this| this.child(crate::windows::welcome::render(theme, workspace)),
             )
             .when(
                 workspace.project.is_some() || workspace.project_loading,

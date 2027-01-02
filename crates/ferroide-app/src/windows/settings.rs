@@ -15,8 +15,8 @@ use gpui_kit::{
 };
 
 use crate::{
-    settings,
-    workspace::{SettingsSection, Workspace},
+    settings::{self, SettingsSection},
+    workspace::Workspace,
 };
 
 /// Content of the settings window.

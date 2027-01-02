@@ -19,7 +19,6 @@ ferroide-vfs = { workspace = true }
 
 dirs = { workspace = true }
 gpui-kit = { workspace = true }
-regex = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 # Enables the tree-sitter grammars in gpui-component (features unify with

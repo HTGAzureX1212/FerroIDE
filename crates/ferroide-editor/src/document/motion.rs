@@ -15,23 +15,7 @@ pub enum Motion {
     DocumentEnd,
 }
 
-pub(crate) fn prev_boundary(text: &str, at: usize) -> usize {
-    let at = at.min(text.len());
-    text[..at]
-        .char_indices()
-        .next_back()
-        .map(|(index, _)| index)
-        .unwrap_or(0)
-}
-
-pub(crate) fn next_boundary(text: &str, at: usize) -> usize {
-    let at = at.min(text.len());
-    text[at..]
-        .chars()
-        .next()
-        .map(|character| at + character.len_utf8())
-        .unwrap_or(text.len())
-}
+pub(crate) use crate::search::{next_boundary, prev_boundary};
 
 pub(crate) fn is_word_char(character: char) -> bool {
     character.is_alphanumeric() || character == '_'

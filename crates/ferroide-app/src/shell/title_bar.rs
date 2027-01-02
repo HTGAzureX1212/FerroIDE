@@ -86,6 +86,6 @@ pub fn render(theme: &Theme, workspace: &Workspace) -> impl IntoElement {
             26.0,
             theme,
             Some("Settings"),
-            Some(crate::open_settings_window),
+            Some(crate::windows::open_settings_window),
         ))
 }

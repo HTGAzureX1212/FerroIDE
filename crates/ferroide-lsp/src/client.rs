@@ -113,9 +113,8 @@ impl LspClient {
         }))
     }
 
-    /// Answer the `initialize` request, then announce readiness.
-    pub fn send_initialized(&self, response: &Response) -> io::Result<()> {
-        let _ = response;
+    /// Announce readiness after a successful `initialize` response.
+    pub fn send_initialized(&self) -> io::Result<()> {
         self.notify("initialized", json!({}))
     }
 
@@ -164,9 +163,10 @@ impl LspClient {
         )
     }
 
-    /// Ask the server to exit, then stop the process.
+    /// Ask the server to shut down, then stop the process.
     pub fn shutdown(mut self) {
-        let _ = self.notify("shutdown", Value::Null);
+        // LSP expects a `shutdown` request followed by an `exit` notification.
+        let _ = self.request("shutdown", Value::Null);
         let _ = self.notify("exit", Value::Null);
         self.transport.shutdown();
     }

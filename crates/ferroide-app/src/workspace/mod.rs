@@ -29,6 +29,8 @@ pub use lsp::*;
 pub use project::*;
 pub use save::*;
 
+use crate::settings::SettingsSection;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BottomTab {
     #[default]
@@ -41,27 +43,6 @@ impl BottomTab {
         match self {
             Self::Problems => "Problems",
             Self::Terminal => "Terminal",
-        }
-    }
-}
-
-/// Section shown in the settings window.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum SettingsSection {
-    #[default]
-    Appearance,
-    Editor,
-    Behavior,
-    Plugins,
-}
-
-impl SettingsSection {
-    pub const fn title(self) -> &'static str {
-        match self {
-            Self::Appearance => "Appearance",
-            Self::Editor => "Editor",
-            Self::Behavior => "Behavior",
-            Self::Plugins => "Plugins",
         }
     }
 }

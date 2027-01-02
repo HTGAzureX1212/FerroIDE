@@ -1641,7 +1641,6 @@ dependencies = [
  "ferroide-vfs",
  "gpui-component",
  "gpui-kit",
- "regex",
  "serde",
  "serde_json",
 ]
@@ -1665,6 +1664,7 @@ name = "ferroide-editor"
 version = "2027.1.0"
 dependencies = [
  "ferroide-vfs",
+ "regex",
 ]
 
 [[package]]

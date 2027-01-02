@@ -1,22 +1,24 @@
 //! Line-oriented text view: virtualized rows, a fixed gutter, and the caret.
 //!
 //! - [`frame`]: per-frame metrics computed once
+//! - [`gutter`]: the opaque, fixed line-number column
+//! - [`runs`]: highlight and find-match spans
 //! - [`row`]: one rendered line
 //! - [`selection`]: connected selection bands
 //! - [`shaping`]: text shaping, measuring, and hit testing
 
 pub mod frame;
+pub mod gutter;
 pub mod row;
+pub mod runs;
 pub mod selection;
 pub mod shaping;
 
-use std::{cell::Cell, ops::Range, rc::Rc};
+use std::{cell::Cell, rc::Rc};
 
-use ferroide_editor::Document;
 use gpui_kit::{
-    AnyElement, Font, HighlightStyle, Hsla, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, Pixels, Point, SharedString, StatefulInteractiveElement, Styled, TextRun,
-    Window,
+    AnyElement, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Point,
+    StatefulInteractiveElement, Styled, Window,
     component::{ElementExt, Theme, v_flex},
     div,
     prelude::FluentBuilder,
@@ -25,12 +27,14 @@ use gpui_kit::{
 
 use self::{
     frame::FrameInfo,
+    gutter::{GutterFrame, gutter_column, gutter_width},
     row::line_row,
+    runs::{find_spans, line_runs},
     selection::selection_segment,
     shaping::{hit_test, measure_prefix},
 };
 use super::highlight::HighlighterState;
-use crate::workspace::{self, FindState, Workspace};
+use crate::workspace::{self, Workspace};
 
 pub const TOP_PADDING: f32 = 6.0;
 
@@ -249,178 +253,4 @@ pub fn text_view(theme: &Theme, workspace: &Workspace, window: &Window) -> AnyEl
                 ),
         )
         .into_any_element()
-}
-
-/// Find-match bands for one line, in text coordinates.
-fn find_spans(
-    document: &Document,
-    find: &FindState,
-    line: Range<usize>,
-    window: &Window,
-    mono: &SharedString,
-    metrics: crate::workspace::EditorMetrics,
-    theme: &Theme,
-) -> Vec<(f32, f32, bool)> {
-    if find.matches.is_empty() {
-        return Vec::new();
-    }
-
-    let text = document.text();
-    let first = find
-        .matches
-        .partition_point(|range| range.end <= line.start);
-    let mut spans = Vec::new();
-
-    for (index, range) in find.matches.iter().enumerate().skip(first) {
-        if range.start >= line.end {
-            break;
-        }
-        let start = range.start.max(line.start);
-        let end = range.end.min(line.end);
-        if start >= end {
-            continue;
-        }
-
-        let x0 = f32::from(measure_prefix(
-            window,
-            &text[line.start..start],
-            mono,
-            metrics,
-            theme,
-        ));
-        let x1 = f32::from(measure_prefix(
-            window,
-            &text[line.start..end],
-            mono,
-            metrics,
-            theme,
-        ));
-        spans.push((x0, x1, find.current == Some(index)));
-    }
-
-    spans
-}
-
-/// Build styled text runs for one line from document-wide highlight spans.
-///
-/// Highlight spans cover the whole requested range, but clipping to the line
-/// can still leave gaps; those are filled with the default foreground so the
-/// runs always consume exactly the line's bytes.
-fn line_runs(
-    line: Range<usize>,
-    styles: &[(Range<usize>, HighlightStyle)],
-    mono: &SharedString,
-    theme: &Theme,
-) -> Vec<TextRun> {
-    let default_color = theme
-        .highlight_theme
-        .style
-        .editor_foreground
-        .unwrap_or(theme.foreground);
-    let mut runs = Vec::new();
-    let mut cursor = line.start;
-
-    for (span, style) in styles {
-        let start = span.start.max(line.start).max(cursor);
-        let end = span.end.min(line.end);
-        if end <= start {
-            continue;
-        }
-
-        if start > cursor {
-            runs.push(run(cursor..start, default_color, mono));
-        }
-        runs.push(run(start..end, style.color.unwrap_or(default_color), mono));
-        cursor = end;
-
-        if cursor >= line.end {
-            break;
-        }
-    }
-
-    if cursor < line.end {
-        runs.push(run(cursor..line.end, default_color, mono));
-    }
-
-    runs
-}
-
-fn run(range: Range<usize>, color: Hsla, mono: &SharedString) -> TextRun {
-    TextRun {
-        len: range.len(),
-        font: Font {
-            family: mono.clone(),
-            ..Default::default()
-        },
-        color,
-        background_color: None,
-        underline: None,
-        strikethrough: None,
-    }
-}
-
-/// Opaque line-number column.
-///
-/// It lives inside the scrolling content, aligned with the first rendered row,
-/// so it follows vertical scrolling exactly instead of lagging a frame behind
-/// animated scrolling. `left` pins it to the viewport when the text is
-/// scrolled horizontally, and its right edge is the single separator between
-/// the gutter and the code.
-/// What the gutter paints for one frame.
-struct GutterFrame<'a> {
-    theme: &'a Theme,
-    editor_background: Hsla,
-    mono: &'a SharedString,
-    metrics: crate::workspace::EditorMetrics,
-    width: f32,
-    first: usize,
-    last: usize,
-    left: f32,
-}
-
-fn gutter_column(frame: GutterFrame<'_>) -> impl IntoElement {
-    let GutterFrame {
-        theme,
-        editor_background,
-        mono,
-        metrics,
-        width: gutter_width,
-        first,
-        last,
-        left,
-    } = frame;
-    // `last` is exclusive: the final rendered row has index `last - 1`.
-    let numbers = ((first + 1)..=last)
-        .map(|number| number.to_string())
-        .collect::<Vec<_>>()
-        .join("\n");
-
-    div()
-        .absolute()
-        .top(px(first as f32 * metrics.line_height))
-        .left(px(left))
-        .w(px(gutter_width))
-        .h(px((last - first) as f32 * metrics.line_height))
-        .bg(editor_background)
-        .border_r_1()
-        .border_color(theme.border)
-        .overflow_hidden()
-        .pr(px(8.0))
-        .text_right()
-        .font_family(mono.clone())
-        .text_size(px(metrics.font_size))
-        .line_height(px(metrics.line_height))
-        .text_color(
-            theme
-                .highlight_theme
-                .style
-                .editor_line_number
-                .unwrap_or(theme.muted_foreground),
-        )
-        .child(SharedString::from(numbers))
-}
-
-fn gutter_width(line_count: usize) -> f32 {
-    let digits = line_count.max(1).to_string().len();
-    14.0 + digits as f32 * 7.0
 }

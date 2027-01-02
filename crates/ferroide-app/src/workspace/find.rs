@@ -5,7 +5,7 @@
 
 use std::ops::Range;
 
-use ferroide_editor::{Offset, Selection};
+use ferroide_editor::{Offset, SearchOptions, Selection, search};
 use gpui_kit::App;
 
 use crate::workspace::{Workspace, lsp};
@@ -53,6 +53,14 @@ impl FindState {
         self.current
             .and_then(|index| self.matches.get(index))
             .cloned()
+    }
+
+    /// The current toggle states as search options.
+    pub fn options(&self) -> SearchOptions {
+        SearchOptions::new()
+            .case_sensitive(self.case_sensitive)
+            .whole_words(self.whole_words)
+            .regex(self.regex)
     }
 }
 
@@ -126,7 +134,7 @@ pub fn backspace(cx: &mut App) {
 
         *caret = (*caret).min(field.len());
         if *caret > 0 {
-            let start = prev_boundary(field, *caret);
+            let start = search::prev_boundary(field, *caret);
             field.replace_range(start..*caret, "");
             *caret = start;
         }
@@ -149,9 +157,9 @@ pub fn move_caret(cx: &mut App, forward: bool) {
 
     *caret = (*caret).min(field.len());
     *caret = if forward {
-        next_boundary(field, *caret)
+        search::next_boundary(field, *caret)
     } else {
-        prev_boundary(field, *caret)
+        search::prev_boundary(field, *caret)
     };
     cx.refresh_windows();
 }
@@ -180,7 +188,7 @@ pub fn delete_forward(cx: &mut App) {
 
         *caret = (*caret).min(field.len());
         if *caret < field.len() {
-            let end = next_boundary(field, *caret);
+            let end = search::next_boundary(field, *caret);
             field.replace_range(*caret..end, "");
         }
         refresh(workspace);
@@ -341,36 +349,7 @@ pub fn refresh_after_edit(cx: &mut App) {
 
 /// Search the document with the current find options.
 fn compute_matches(document: &ferroide_editor::Document, find: &FindState) -> Vec<Range<usize>> {
-    if find.query.is_empty() {
-        return Vec::new();
-    }
-
-    if find.regex {
-        let Ok(regex) = regex::RegexBuilder::new(&find.query)
-            .case_insensitive(!find.case_sensitive)
-            .build()
-        else {
-            return Vec::new();
-        };
-        return regex
-            .find_iter(document.text())
-            .map(|found| found.range())
-            .collect();
-    }
-
-    let mut matches = document.find_all(&find.query, find.case_sensitive);
-    if find.whole_words {
-        matches.retain(|range| is_whole_word(document.text(), range));
-    }
-    matches
-}
-
-fn is_whole_word(text: &str, range: &Range<usize>) -> bool {
-    let is_word = |character: Option<char>| {
-        character.is_some_and(|character| character.is_alphanumeric() || character == '_')
-    };
-
-    !is_word(text[..range.start].chars().next_back()) && !is_word(text[range.end..].chars().next())
+    document.find_matches(&find.query, &find.options())
 }
 
 /// Recompute matches and move the current one to the match at the caret.
@@ -408,21 +387,4 @@ fn select_current(cx: &mut App) {
         ));
     }
     workspace.scroll_to_caret.set(true);
-}
-
-fn prev_boundary(text: &str, at: usize) -> usize {
-    text[..at.min(text.len())]
-        .char_indices()
-        .next_back()
-        .map(|(index, _)| index)
-        .unwrap_or(0)
-}
-
-fn next_boundary(text: &str, at: usize) -> usize {
-    let at = at.min(text.len());
-    text[at..]
-        .chars()
-        .next()
-        .map(|character| at + character.len_utf8())
-        .unwrap_or(text.len())
 }

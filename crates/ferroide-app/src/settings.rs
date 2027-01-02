@@ -9,6 +9,27 @@ use serde::{Deserialize, Serialize};
 
 use crate::paths;
 
+/// Section shown in the settings window.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SettingsSection {
+    #[default]
+    Appearance,
+    Editor,
+    Behavior,
+    Plugins,
+}
+
+impl SettingsSection {
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Appearance => "Appearance",
+            Self::Editor => "Editor",
+            Self::Behavior => "Behavior",
+            Self::Plugins => "Plugins",
+        }
+    }
+}
+
 /// Visual and behavioral preferences.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]

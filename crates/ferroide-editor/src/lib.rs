@@ -13,6 +13,7 @@ mod document;
 mod history;
 mod line_index;
 mod position;
+pub mod search;
 mod selection;
 mod state;
 
@@ -21,5 +22,6 @@ pub use document::{Document, LineEnding, MAX_FILE_SIZE, Motion};
 pub use history::{Edit, EditKind, History};
 pub use line_index::LineIndex;
 pub use position::{Offset, Position};
+pub use search::{SearchOptions, find_all};
 pub use selection::Selection;
 pub use state::{DocumentId, EditorState, Tab};
